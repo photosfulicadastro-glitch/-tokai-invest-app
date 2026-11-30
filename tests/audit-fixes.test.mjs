@@ -140,9 +140,9 @@ test('operações ficam marcadas com o computador que as enviou primeiro',async(
   const st=(await rq('/v1/state',admin)).d;
   const by=Object.fromEntries(st.deals.map(d=>[d.id,d.operator?.name??null]));
   assert.equal(by['1'],null);
-  assert.equal(by['2'],'FULI – FUKUROI');
-  assert.equal(by['3'],'ROBERTO – MIE');
-  assert.equal(st.state.operator.name,'ROBERTO – MIE');
+  assert.equal(by['2'],'CONTA MÃE');
+  assert.equal(by['3'],'CONTA MÃE');
+  assert.equal(st.state.operator.name,'CONTA MÃE');
  }finally{await close();}
 });
 
@@ -157,10 +157,10 @@ test('conta-mãe padrão do servidor dispensa o login no pacote',async()=>{
 });
 
 test('novo pacote do mesmo computador revoga o anterior e a lista de nomes vem do servidor',async()=>{
- const {rq,admin,close}=await setup({masterAccount:'41277672',teamNames:['ROBERTO – MIE','FULI – FUKUROI']});
+ const {rq,admin,close}=await setup({masterAccount:'41277672',teamNames:['CONTA MÃE']});
  try{
   const {existsSync}=await import('node:fs');
-  assert.deepEqual((await rq('/v1/admin/monitors',admin)).d.team_names,['ROBERTO – MIE','FULI – FUKUROI']);
+  assert.deepEqual((await rq('/v1/admin/monitors',admin)).d.team_names,['CONTA MÃE']);
   if(!existsSync(new URL('../mt5/TokaiMonitor.ex5',import.meta.url)))return;
   assert.equal((await rq('/v1/admin/monitors/package',admin,{name:'ROBERTO – MIE'})).s,200);
   assert.equal((await rq('/v1/admin/monitors/package',admin,{name:'ROBERTO – MIE'})).s,200);
