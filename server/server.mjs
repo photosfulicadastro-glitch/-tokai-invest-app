@@ -109,6 +109,7 @@ export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken
  const pushReady=createPush(db.push,{now});
  const drain=()=>pushReady.then(p=>p.drain()).catch(()=>console.error('Entrega de notificações pendente'));
  const pushTimer=setInterval(drain,2000);pushTimer.unref();
+ const panelState={mark:null,point:null,action:null};let panelActionId=0;
  const server=http.createServer(async(req,res)=>{
   const headers={'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
   if(req.headers.origin===origin){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='Authorization, Content-Type';headers['Access-Control-Allow-Methods']='GET, POST, OPTIONS';}
@@ -241,6 +242,16 @@ export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken
     if(enabled&&!source)return send(400,{error:'Informe o link da transmissão antes de ligar o Ao vivo.'});
     await db.auth.settingSet('live',JSON.stringify({source,enabled}),now());
     return send(200,{enabled,embed_url:enabled?embedUrl(source):null,source:source?(source.kind==='channel'?'channel/':'')+source.id:'',kind:source?.kind||null});
+   }
+   if(req.url==='/v1/admin/panel'&&req.method==='POST'){
+    if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
+    const b=await readJson(req,2000),t=Date.now();
+    const lvl=v=>v&&(v.side==='buy'||v.side==='sell')&&Number.isInteger(v.n)&&v.n>=1&&v.n<=8?{side:v.side,n:v.n}:null;
+    if(b.kind==='mark')panelState.mark=lvl(b);
+    else if(b.kind==='point')panelState.point=lvl(b)?{...lvl(b),at:t}:null;
+    else if(b.kind==='action'&&['close_positive','close_negative','close_all'].includes(b.type))panelState.action={type:b.type,id:++panelActionId,at:t};
+    else return send(400,{error:'Comando inválido.'});
+    return send(200,{ok:true});
    }
    if(req.url==='/v1/admin/copy-guide'&&req.method==='POST'){
     if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
@@ -382,6 +393,9 @@ export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken
    if((req.url==='/v1/state'||req.url.startsWith('/v1/push'))&&user&&!signalsPlan)return send(403,{error:'Seu plano não inclui o painel de sinais.'});
    if(await (await pushReady).route(req,send,user))return;
    if(req.url==='/v1/me'&&req.method==='GET')return send(200,{user});
+   if(req.url==='/v1/room/panel'&&req.method==='GET'){
+    const t=Date.now();return send(200,{mark:panelState.mark,point:panelState.point&&t-panelState.point.at<6000?{side:panelState.point.side,n:panelState.point.n}:null,action:panelState.action&&t-panelState.action.at<8000?{type:panelState.action.type,id:panelState.action.id}:null});
+   }
    if(req.url==='/v1/room/copy-guide'&&req.method==='GET'){
     let g={};try{g=JSON.parse(await db.auth.settingGet('copyguide')||'{}');}catch{}
     return send(200,{title:g.title||'',link:g.link||'',text:g.text||''});
