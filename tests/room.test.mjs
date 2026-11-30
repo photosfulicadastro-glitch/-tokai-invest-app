@@ -52,6 +52,16 @@ test('modo Trade Room: plano único, sem Copy, sinais liberados e guia do copy n
   assert.equal((await t.rq('/v1/admin/panel',admin,{kind:'action',type:'drop_table'})).s,400);
   const pn=(await t.rq('/v1/room/panel',tok)).d;
   assert.deepEqual(pn.mark,{side:'buy',n:3});assert.deepEqual(pn.point,{side:'sell',n:5});assert.equal(pn.action.type,'close_all');
+  const ING='i'.repeat(40);
+  assert.equal((await t.rq('/v1/panel-hint',tok,{hover:205})).s,401);
+  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:999})).s,400);
+  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:207})).s,200);
+  assert.deepEqual((await t.rq('/v1/room/panel',tok)).d.point,{side:'sell',n:7});
+  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:303})).s,200);
+  const pn2=(await t.rq('/v1/room/panel',tok)).d;assert.equal(pn2.point,null);assert.equal(pn2.action.type,'close_all');
+  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:0})).s,200);
+  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:103})).s,200);
+  assert.deepEqual((await t.rq('/v1/room/panel',tok)).d.point,{side:'buy',n:3});
   assert.equal((await t.rq('/v1/admin/copy-guide',admin,{link:'http://x.com'})).s,400);
   assert.equal((await t.rq('/v1/admin/copy-guide',admin,{title:'Copy na Monaxa',link:'https://monaxa.com/x',text:'Passo 1'})).s,200);
   assert.equal((await t.rq('/v1/room/copy-guide',tok)).d.title,'Copy na Monaxa');
