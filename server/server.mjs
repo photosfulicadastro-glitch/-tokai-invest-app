@@ -164,7 +164,7 @@ export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken
    return html(405,'Método não permitido','');
   }
   const token=(req.headers.authorization||'').replace(/^Bearer /,'');
-  const ingestion=req.url==='/v1/snapshot'&&req.method==='POST';
+  const ingestion=(req.url==='/v1/snapshot'||req.url==='/v1/panel-hint')&&req.method==='POST';
   try{
    const user=allowed(token,viewerToken)?(roomOnly?{role:'admin',name:'Administrador',room:true}:{role:'admin',name:'Administrador'}):!ingestion?await auth.resolve(token):null;
    const isAdmin=user?.role==='admin';
@@ -404,6 +404,16 @@ export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken
     const cfg=JSON.parse(await db.auth.settingGet('live')||'{}');const src=cfg.source;
     return send(200,{enabled:!!(cfg.enabled&&src),embed_url:cfg.enabled?embedUrl(src):null,...(isAdmin?{source:src?(src.kind==='channel'?'channel/':'')+src.id:'',kind:src?.kind||null}:{})});
    }
+   if(ingestion&&req.url==='/v1/panel-hint'){
+    const b=await readJson(req,500),c=Number(b.hover),t=Date.now();
+    const act={301:'close_positive',302:'close_negative',303:'close_all'};
+    if(c===0)panelState.point=null;
+    else if(Number.isInteger(c)&&c>=101&&c<=108)panelState.point={side:'buy',n:c-100,at:t};
+    else if(Number.isInteger(c)&&c>=201&&c<=208)panelState.point={side:'sell',n:c-200,at:t};
+    else if(act[c]){panelState.point=null;const a=panelState.action;panelState.action={type:act[c],id:a&&a.type===act[c]&&t-a.at<8000?a.id:++panelActionId,at:t};}
+    else return send(400,{error:'Comando inválido.'});
+    return send(200,{ok:true});
+   }
    if(ingestion){
     const s=await readJson(req,2_000_000);validate(s,source);
     if(historyStart>0)s.deals=s.deals.filter(d=>Number(d.time)>=historyStart);
@@ -436,6 +446,7 @@ function validate(s,source){
    let last=0;
    for(const bar of bars){
     if(!bar||!Number.isSafeInteger(bar.time)||bar.time<=last||!['open','high','low','close'].every(k=>num(bar[k])&&bar[k]>0)||bar.high<Math.max(bar.open,bar.close)||bar.low>Math.min(bar.open,bar.close))fail();
+    if(bar.volume!==undefined&&!(Number.isSafeInteger(bar.volume)&&bar.volume>=0))fail();
     last=bar.time;
    }
   }
