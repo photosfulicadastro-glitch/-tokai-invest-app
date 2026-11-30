@@ -13,12 +13,13 @@ const crc32=data=>{let crc=0xffffffff;for(const byte of data){crc^=byte;for(let 
 // Arquivo ZIP sem compressão para não depender de bibliotecas externas no servidor.
 const zip=entries=>{let offset=0;const local=[],central=[];for(const entry of entries){const name=Buffer.from(entry.name,'utf8'),body=Buffer.isBuffer(entry.body)?entry.body:Buffer.from(entry.body,'utf8'),sum=crc32(body);const part=Buffer.concat([Buffer.from([0x50,0x4b,0x03,0x04]),u16(20),u16(0x800),u16(0),u16(0),u16(0),u32(sum),u32(body.length),u32(body.length),u16(name.length),u16(0),name,body]);local.push(part);central.push(Buffer.concat([Buffer.from([0x50,0x4b,0x01,0x02]),u16(20),u16(20),u16(0x800),u16(0),u16(0),u16(0),u32(sum),u32(body.length),u32(body.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset),name]));offset+=part.length;}const directory=Buffer.concat(central),end=Buffer.concat([Buffer.from([0x50,0x4b,0x05,0x06]),u16(0),u16(0),u16(entries.length),u16(entries.length),u32(directory.length),u32(offset),u16(0)]);return Buffer.concat([...local,directory,end]);};
 const cleanSetValue=value=>String(value??'').replace(/[\r\n]/g,'').trim();
-const zipName=name=>'tokai-monitor-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'.zip';
+const MASTER_LABEL='CONTA MÃE';
+const zipName=name=>'tokai-monitor-'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'.zip';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function monitorZip({key,name,account,origin}){
  const executable=await readFile(new URL('../mt5/TokaiMonitor.ex5',import.meta.url));
  const settings=[
-  '; TOKAI MONITOR — configuração individual de '+cleanSetValue(name)+'. Não compartilhe este arquivo.',
+  '; TOKAI MONITOR — conta-mãe. Mesmo arquivo para todos os computadores. Não compartilhe.',
   'ApiUrl='+cleanSetValue(origin).replace(/\/$/,'')+'/api',
   'IngestToken='+cleanSetValue(key),
   'Source=principal',
@@ -28,10 +29,10 @@ async function monitorZip({key,name,account,origin}){
   ''
  ].join('\r\n');
  const readme=[
-  'TOKAI MONITOR — PACOTE DO COMPUTADOR "'+cleanSetValue(name)+'"',
+  'TOKAI MONITOR — PACOTE DA CONTA-MÃE',
   '',
   'Este monitor apenas LÊ a conta-mãe (login '+cleanSetValue(account)+') e envia os dados ao servidor Tokai. Ele não opera.',
-  'A chave deste pacote é exclusiva deste computador e pode ser revogada no painel sem afetar os outros.',
+  'Este mesmo pacote pode ser instalado em todos os computadores da equipe. Revogar a chave no painel desativa todos de uma vez.',
   '',
   'INSTALAÇÃO',
   '1. No MetaTrader 5 logado na conta-mãe, abra Arquivo > Abrir Pasta de Dados > MQL5 > Experts.',
@@ -45,7 +46,7 @@ async function monitorZip({key,name,account,origin}){
   'IMPORTANTE',
   '- Deixe o relógio do Windows em horário automático; diferença acima de 5 minutos faz o servidor recusar os dados.',
   '- O monitor só envia quando o MT5 está conectado e logado exatamente na conta '+cleanSetValue(account)+'.',
-  '- Não compartilhe este pacote: quem tiver o .set consegue enviar dados em nome deste computador.',
+  '- Não compartilhe este pacote: quem tiver o .set consegue enviar dados em nome da conta-mãe.',
   ''
  ].join('\r\n');
  return zip([{name:'TokaiMonitor.ex5',body:executable},{name:'TokaiMonitor.set',body:settings},{name:'LEIA-ME.txt',body:readme}]);
@@ -387,7 +388,7 @@ export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken
    let monitorId=null,operator=null;
    if(ingestion&&!allowed(token,ingestToken)){
     const found=/^[A-Za-z0-9_-]{43}$/.test(token)?await db.auth.monitorByHash(createHash('sha256').update(token).digest('hex')):null;
-    if(!found)return send(401,{error:'Acesso não autorizado'});monitorId=found.id;operator={id:found.id,name:found.name};
+    if(!found)return send(401,{error:'Acesso não autorizado'});monitorId=found.id;operator={id:found.id,name:MASTER_LABEL};
    }else if(!ingestion&&!user)return send(401,{error:'Acesso não autorizado'});
    const signalsPlan=isAdmin||roomOnly||['signals','signals_copy'].includes(user?.plan_code);
    if((req.url==='/v1/state'||req.url.startsWith('/v1/push'))&&user&&!signalsPlan)return send(403,{error:'Seu plano não inclui o painel de sinais.'});
@@ -456,6 +457,6 @@ function validate(s,source){
 if(process.argv[1]&&import.meta.url===new URL(process.argv[1],'file:').href){
  if(!process.env.DATABASE_URL)throw Error('DATABASE_URL é obrigatória no servidor');
  const storage=await postgresStore(process.env.DATABASE_URL);
- const server=createApi({storage,dbPath:process.env.DB_PATH||'tokai.sqlite',ingestToken:process.env.INGEST_TOKEN,viewerToken:process.env.VIEWER_TOKEN,masterAccount:process.env.MASTER_ACCOUNT||'',teamNames:(process.env.MONITOR_NAMES??'ROBERTO – MIE,FULI – FUKUROI,EDU – SUZUKA,MARCOS – NAGANO').split(',').map(x=>x.trim()).filter(Boolean).slice(0,20),source:process.env.MT5_SOURCE||'principal',origin:process.env.APP_ORIGIN});
+ const server=createApi({storage,dbPath:process.env.DB_PATH||'tokai.sqlite',ingestToken:process.env.INGEST_TOKEN,viewerToken:process.env.VIEWER_TOKEN,masterAccount:process.env.MASTER_ACCOUNT||'',teamNames:['CONTA MÃE'],source:process.env.MT5_SOURCE||'principal',origin:process.env.APP_ORIGIN});
  server.listen(Number(process.env.PORT||8080),'0.0.0.0',()=>console.log('TOKAI API iniciada'));
 }
