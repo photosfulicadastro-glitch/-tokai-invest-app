@@ -1,5 +1,5 @@
 #property strict
-#property version "1.40"
+#property version "1.50"
 // Monitor somente leitura. Instalar em gráfico separado do robô.
 input string ApiUrl="";
 input string IngestToken="";
@@ -21,7 +21,7 @@ string CandleSeries(ENUM_TIMEFRAMES period){
  string result="[";
  for(int i=0;i<copied;i++){
   if(i>0)result+=",";
-  result+="{\"time\":"+IntegerToString(rates[i].time)+",\"open\":"+N(rates[i].open)+",\"high\":"+N(rates[i].high)+",\"low\":"+N(rates[i].low)+",\"close\":"+N(rates[i].close)+"}";
+  result+="{\"time\":"+IntegerToString(rates[i].time)+",\"open\":"+N(rates[i].open)+",\"high\":"+N(rates[i].high)+",\"low\":"+N(rates[i].low)+",\"close\":"+N(rates[i].close)+",\"volume\":"+IntegerToString((long)rates[i].tick_volume)+"}";
  }
  return result+"]";
 }

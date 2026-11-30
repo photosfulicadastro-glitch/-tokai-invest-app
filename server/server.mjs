@@ -446,6 +446,7 @@ function validate(s,source){
    let last=0;
    for(const bar of bars){
     if(!bar||!Number.isSafeInteger(bar.time)||bar.time<=last||!['open','high','low','close'].every(k=>num(bar[k])&&bar[k]>0)||bar.high<Math.max(bar.open,bar.close)||bar.low>Math.min(bar.open,bar.close))fail();
+    if(bar.volume!==undefined&&!(Number.isSafeInteger(bar.volume)&&bar.volume>=0))fail();
     last=bar.time;
    }
   }
