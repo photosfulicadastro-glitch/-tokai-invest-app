@@ -1,5 +1,5 @@
 #property strict
-#property version "1.50"
+#property version "1.51"
 // Monitor somente leitura. Instalar em gráfico separado do robô.
 input string ApiUrl="";
 input string IngestToken="";
@@ -27,10 +27,10 @@ string CandleSeries(ENUM_TIMEFRAMES period){
 }
 int OnInit(){
  if(StringFind(ApiUrl,"https://")!=0||StringLen(IngestToken)<32||ExpectedAccount==0||HistoryDays<1||HistoryDays>365)return INIT_PARAMETERS_INCORRECT;
- if(AccountInfoInteger(ACCOUNT_LOGIN)!=ExpectedAccount)return INIT_FAILED;
- if(!SymbolSelect(GoldSymbol,true))return INIT_FAILED;
+ // Ao reabrir o MT5 a conta ainda nao esta conectada: NAO falhar aqui, senao o MT5 remove o monitor do grafico.
+ // A conta, o simbolo e o cursor sao conferidos no timer, quando a conexao estiver pronta.
  cursorKey="Tokai_"+IntegerToString(ExpectedAccount)+"_"+Source+"_"+GoldSymbol;
- cursor=GlobalVariableCheck(cursorKey)?(datetime)GlobalVariableGet(cursorKey):TimeCurrent()-HistoryDays*86400;
+ cursor=0;
  EventSetMillisecondTimer(200);return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason){EventKillTimer();}
@@ -50,6 +50,7 @@ void HoverTick(){
  int size=StringToCharArray(body,data,0,WHOLE_ARRAY,CP_UTF8);ArrayResize(data,size-1);
  int rc=WebRequest("POST",ApiUrl+"/v1/panel-hint","Content-Type: application/json\r\nAuthorization: Bearer "+IngestToken+"\r\n",1500,data,response,headers);
  if(rc==200){lastHover=code;lastHoverSent=now;}
+ else{static ulong lastWarn=0;if(now-lastWarn>10000){lastWarn=now;Print("TOKAI: aviso de mouse falhou HTTP ",rc,"; erro ",GetLastError());}}
 }
 void OnTimer(){
  HoverTick();
@@ -59,6 +60,11 @@ void OnTimer(){
 }
 void SendSnapshot(){
  if(!TerminalInfoInteger(TERMINAL_CONNECTED)||AccountInfoInteger(ACCOUNT_LOGIN)!=ExpectedAccount)return;
+ if(cursor==0){
+  if(!SymbolSelect(GoldSymbol,true))return;
+  if(TimeCurrent()<=0)return;
+  cursor=GlobalVariableCheck(cursorKey)?(datetime)GlobalVariableGet(cursorKey):TimeCurrent()-HistoryDays*86400;
+ }
  datetime end=TimeCurrent();
  if(!HistorySelect(cursor-2,end))return;
  string ds="",ps="";int count=0;datetime next=cursor;
