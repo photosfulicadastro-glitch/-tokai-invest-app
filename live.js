@@ -301,7 +301,8 @@ document.addEventListener('click',e=>{const t=e.target.closest?.('[data-px-fs-to
 function pxPatch(){const w=document.getElementById('px-wrap');if(w)w.innerHTML=pxInner();const f=document.getElementById('px-fs');if(f)f.innerHTML=pxCompact();}
 function pxSend(body){if(identity?.role!=='admin')return;api('/v1/admin/panel',body).catch(()=>{});}
 let pxLast=null;setInterval(()=>{if(pxLast&&page==='market')pxSend({kind:'point',side:pxLast.side,n:pxLast.n});},3000);
-function pxPoint(v){const key=v?v.side+v.n:'';if(key===pxSent)return;pxSent=key;pxLast=v;px.point=v;pxPatch();clearTimeout(pxTimer);pxTimer=setTimeout(()=>pxSend(v?{kind:'point',side:v.side,n:v.n}:{kind:'point'}),80);}
+let pxOwn=null;
+function pxPoint(v){const key=v?v.side+v.n:'';if(key===pxSent)return;pxSent=key;pxLast=v;pxOwn=v;px.point=v;pxPatch();clearTimeout(pxTimer);pxTimer=setTimeout(()=>pxSend(v?{kind:'point',side:v.side,n:v.n}:{kind:'point'}),80);}
 document.addEventListener('mouseover',e=>{if(identity?.role!=='admin')return;const b=e.target.closest?.('[data-px-side]');if(b)pxPoint({side:b.dataset.pxSide,n:Number(b.dataset.pxN)});});
 document.addEventListener('mouseout',e=>{if(identity?.role!=='admin')return;const b=e.target.closest?.('[data-px-side]');if(b&&!(e.relatedTarget?.closest?.('[data-px-side]')))pxPoint(null);});
 document.addEventListener('click',e=>{if(identity?.role!=='admin')return;const t=e.target.closest?.('[data-px-side],[data-px-act],[data-px-clear]');if(!t)return;
@@ -309,7 +310,7 @@ document.addEventListener('click',e=>{if(identity?.role!=='admin')return;const t
  else if(t.dataset.pxClear!==undefined){px.mark=null;pxSend({kind:'mark'});}
  else{px.action={type:t.dataset.pxAct};pxSend({kind:'action',type:t.dataset.pxAct});clearTimeout(pxActTimer);pxActTimer=setTimeout(()=>{px.action=null;pxPatch();},6000);}
  pxPatch();});
-setInterval(async()=>{if(page!=='market'||!token||document.hidden)return;try{const r=await api('/v1/room/panel');const adm=identity?.role==='admin';const next=adm?{mark:r.mark,point:px.point,action:px.action||r.action}:r;const sig=JSON.stringify(next);if(sig!==pxSig){pxSig=sig;px=next;pxPatch();}}catch{}},1000);
+setInterval(async()=>{if(page!=='market'||!token||document.hidden)return;try{const r=await api('/v1/room/panel');const adm=identity?.role==='admin';const next=adm?{mark:r.mark,point:pxOwn||r.point,action:px.action||r.action}:r;const sig=JSON.stringify(next);if(sig!==pxSig){pxSig=sig;px=next;pxPatch();}}catch{}},1000);
 async function loadCopy(){try{copyData=await api(identity?.role==='admin'?'/v1/admin/copy/overview':'/v1/copy/me');copyMessage='';render();}catch(e){copyMessage=e.message;render();}}
 function copyPage(){
  if(!copyData)return heading('Copy Trading','Configuração administrativa do Copy.')+(copyMessage?card('Não foi possível carregar','<p>'+esc(copyMessage)+'</p><button class="btn" id="copy-retry">Tentar novamente</button>'):card('Carregando configuração administrativa…','<p class="sub">Consultando a API de Copy.</p>'));
