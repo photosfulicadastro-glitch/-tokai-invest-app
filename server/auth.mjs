@@ -68,6 +68,9 @@ export function createAuth(repo,now=()=>Date.now(),checkMaster=()=>false,syncPla
     await repo.setAdminPassword(await expensive(()=>passwordHash(b.password)));send(200,{ok:true});return true;
    }
    if(req.method==='POST'&&req.url==='/v1/auth/register'){
+    // Cadastro pelo portal da Tokai (Flavio, 10/12/2026): com PORTAL_SIGNUP_URL configurado, a conta nasce no portal,
+    // que cobra no Stripe e libera o acesso pela API de integração. Aqui o cadastro aberto deixa de existir.
+    if(opts.signupUrl)throw new HttpError(410,'O cadastro do Trade Room agora é feito pelo portal da Tokai.');
     throttle('global-register',20,60*60000);const b=await readJson(req);
     const username=typeof b.username==='string'?b.username.trim().toLowerCase():'',name=typeof b.name==='string'?b.name.trim():'';
     const plan=roomOnly?'room':['signals','copy','signals_copy'].includes(b.plan)?b.plan:null;

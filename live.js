@@ -12,6 +12,10 @@ let roomMode=false,copyGuide=null,copyGuideMsg='';
 const isRoom=()=>roomMode||identity?.room===true;
 let ssoTicket=new URLSearchParams(location.hash.slice(1)).get('sso')||'';const bootSso=!!ssoTicket;
 if(ssoTicket){window.history.replaceState(null,'',location.pathname+location.search);}
+// Cadastro pelo portal da Tokai (10/12/2026): com o endereço configurado (config.js), não há cadastro aqui.
+const portalSignup=/^https:\/\/[^\s"'<>]+$/.test(window.TOKAI_PORTAL_SIGNUP_URL||'')?window.TOKAI_PORTAL_SIGNUP_URL:'';
+if(portalSignup&&signupMode&&!inviteCode){location.replace(portalSignup);}
+if(portalSignup)signupMode=false;
 if(inviteCode){signupMode=false;window.history.replaceState(null,'',location.pathname+location.search);}
 try{token=sessionStorage.getItem('tokai.session')||'';}catch{}
 function updateNav(){if(identity?.role==='admin'){nav=[...readerNav,['users','♙','Acessos'],isRoom()?['copyguide','◉','Copy Monaxa']:['copy','◉','Copy Trading'],['connect','⇄','Conexão MT5']];return;}if(isRoom()){nav=[...readerNav,['copyguide','◉','Copy Monaxa']];return;}const plan=identity?.plan_code||'signals';nav=[...(plan==='copy'?[]:readerNav),...(['copy','signals_copy'].includes(plan)?[['copy','◉','Copy Trading']]:[])];}
@@ -95,8 +99,8 @@ function login(){
  const title=activating?'Ativar acesso':registering?'Cadastro de aluno':admin?'Acesso administrativo':'Acessar a plataforma';
  const subtitle=activating?'Crie sua senha para acompanhar os serviços.':registering?'Escolha seu plano e envie seus dados para validação da equipe Tokai.':admin?'Acesso exclusivo do administrador.':'Entre para acompanhar os sinais de XAUUSD.';
  const submit=activating?'Ativar meu acesso':registering?'Enviar cadastro':'Entrar';
- const footer=activating?'Seu convite é pessoal e só pode ser utilizado uma vez.':registering?'Seu acesso só será liberado após análise da equipe.':'Ainda não possui acesso? Faça seu cadastro para análise.';
- root.innerHTML=`<div class="loginwrap"><section class="loginbox"><img class="login-logo-img" src="brand/traderoom-logo.png" alt="TRADE ROOM — Tokai Invest"><h1>${title}</h1><p class="sub">${subtitle}</p>${error?`<p role="alert">${esc(error)}</p>`:''}<form id="login">${identityFields}${activationPassword}${terms}<button class="btn goldbtn full" ${authBusy?'disabled':''}>${submit}</button></form><p class="sub">${footer}</p>${!admin&&!activating&&!registering?'<button class="btn goldbtn full" id="open-registration">Fazer cadastro</button>':''}<button class="btn full" id="auth-mode">${activating||registering?'Voltar ao login':admin?'Entrar como usuário':'Acesso administrativo'}</button></section></div>`;
+ const footer=activating?'Seu convite é pessoal e só pode ser utilizado uma vez.':registering?'Seu acesso só será liberado após análise da equipe.':portalSignup?'Ainda não possui acesso? A assinatura é feita pelo portal da Tokai.':'Ainda não possui acesso? Faça seu cadastro para análise.';
+ root.innerHTML=`<div class="loginwrap"><section class="loginbox"><img class="login-logo-img" src="brand/traderoom-logo.png" alt="TRADE ROOM — Tokai Invest"><h1>${title}</h1><p class="sub">${subtitle}</p>${error?`<p role="alert">${esc(error)}</p>`:''}<form id="login">${identityFields}${activationPassword}${terms}<button class="btn goldbtn full" ${authBusy?'disabled':''}>${submit}</button></form><p class="sub">${footer}</p>${!admin&&!activating&&!registering?(portalSignup?`<a class="btn goldbtn full" href="${esc(portalSignup)}">Assinar pela Tokai</a>`:'<button class="btn goldbtn full" id="open-registration">Fazer cadastro</button>'):''}<button class="btn full" id="auth-mode">${activating||registering?'Voltar ao login':admin?'Entrar como usuário':'Acesso administrativo'}</button></section></div>`;
  document.getElementById('open-registration')?.addEventListener('click',()=>{signupMode=true;authMode='reader';error='';login();});
  document.getElementById('auth-mode').onclick=()=>{inviteCode='';signupMode=false;authMode=admin?'reader':'admin';if(activating)authMode='reader';error='';login();};
  const plan=document.getElementById('registration-plan'),account=document.getElementById('registration-account'),server=document.getElementById('registration-server'),copyFields=document.getElementById('registration-copy-fields');

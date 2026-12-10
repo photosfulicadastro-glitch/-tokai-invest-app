@@ -31,6 +31,7 @@ services:
       INTEGRATION_KEY_ID: ${INTEGRATION_KEY_ID:-}
       INTEGRATION_SECRET: ${INTEGRATION_SECRET:-}
       INTEGRATION_APP_URL: https://${PUBLIC_DOMAIN}
+      PORTAL_SIGNUP_URL: ${PORTAL_SIGNUP_URL:-}
       HISTORY_START_UNIX: ${HISTORY_START_UNIX:-0}
       PORT: 8080
     security_opt:
@@ -53,6 +54,7 @@ services:
       dockerfile: deploy/web/Dockerfile
       args:
         PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
+        PORTAL_SIGNUP_URL: ${PORTAL_SIGNUP_URL:-}
     restart: unless-stopped
     environment:
       PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
