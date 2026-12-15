@@ -94,7 +94,7 @@ async function installerZip({license,agent,origin}){
 const allowed=(supplied,expected)=>typeof expected==='string'&&expected.length>=32&&timingSafeEqual(hash(supplied),hash(expected));
 const copyServiceActive=(entry,time)=>entry?.user_status==='active'&&entry?.membership_status==='active'&&(!entry.membership_access_until||Number(entry.membership_access_until)>=time);
 const copyAccessUntil=value=>{if(value===null||value==='')return null;if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return undefined;const time=Date.parse(value+'T14:59:59.999Z');return Number.isSafeInteger(time)&&time>0?time:undefined;};
-export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken,source='principal',masterAccount='',teamNames=[],origin='https://photosfulicadastro-glitch.github.io',now=()=>Date.now(),integration=null,copyAutoRelease=process.env.COPY_AUTO_RELEASE==='1',copyEngine=process.env.COPY_ENGINE!=='0'}={}) {
+export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken,source='principal',masterAccount='',teamNames=[],origin='https://photosfulicadastro-glitch.github.io',now=()=>Date.now(),integration=null,portalSignupUrl=process.env.PORTAL_SIGNUP_URL||'',copyAutoRelease=process.env.COPY_AUTO_RELEASE==='1',copyEngine=process.env.COPY_ENGINE!=='0'}={}) {
  const roomOnly=!copyEngine;
  if(!ingestToken||!viewerToken||ingestToken.length<32||viewerToken.length<32||ingestToken===viewerToken)throw Error('Configure duas chaves diferentes, com pelo menos 32 caracteres');
  const db=storage||sqliteStore(dbPath);
@@ -103,7 +103,7 @@ export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken
   taken:async(account,server)=>!!await db.copy.agentByAccount(account,server),
   create:async({userId,account,server,now:time})=>{const settings=await db.copy.settings();await db.copy.createAgent({id:randomUUID(),userId,expectedAccount:account,brokerServer:server,tokenHash:createHash('sha256').update(randomBytes(32)).digest('hex'),dailyLossPercent:Math.min(10,Number(settings.max_daily_loss_percent)),now:time});}
  };
- const auth=createAuth(db.auth,now,value=>allowed(value,viewerToken),syncPlan,copyHooks,{roomOnly});
+ const auth=createAuth(db.auth,now,value=>allowed(value,viewerToken),syncPlan,copyHooks,{roomOnly,signupUrl:/^https:\/\/[^\s"'<>]+$/.test(portalSignupUrl)?portalSignupUrl:''});
  if(roomOnly)Promise.resolve(db.auth.plansToRoom()).catch(()=>console.error('Migração de planos pendente'));
  const integ=createIntegration({repo:db.auth,copy:db.copy,syncPlan,now,roomOnly,toPublic:auth.publicUser,copyHooks:{taken:async(account,server)=>!!await db.copy.agentByAccount(account,server),create:async({userId,account,server,now:time})=>{const settings=await db.copy.settings();await db.copy.createAgent({id:randomUUID(),userId,expectedAccount:account,brokerServer:server,tokenHash:createHash('sha256').update(randomBytes(32)).digest('hex'),dailyLossPercent:Math.min(10,Number(settings.max_daily_loss_percent)),now:time});}},config:integration||{keyId:process.env.INTEGRATION_KEY_ID,secret:process.env.INTEGRATION_SECRET,allowedIps:(process.env.INTEGRATION_ALLOWED_IPS||'').split(',').map(x=>x.trim()).filter(Boolean),appUrl:process.env.INTEGRATION_APP_URL||undefined}});
  const historyStart=Number(process.env.HISTORY_START_UNIX||0);
