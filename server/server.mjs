@@ -15,10 +15,11 @@ const zip=entries=>{let offset=0;const local=[],central=[];for(const entry of en
 const cleanSetValue=value=>String(value??'').replace(/[\r\n]/g,'').trim();
 const MASTER_LABEL='CONTA MÃE';
 const RADAR_LABEL='RADAR TRADER';
+const isRadarName=n=>typeof n==='string'&&(n===RADAR_LABEL||n.startsWith(RADAR_LABEL+' · '));
 const zipName=name=>'tokai-monitor-'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'.zip';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function monitorZip({key,name,account,origin}){
- const radar=name===RADAR_LABEL,alvo=radar?'conta Radar Trader':'conta-mãe';
+async function monitorZip({key,name,account,origin,server=''}){
+ const radar=isRadarName(name),alvo=radar?'conta Radar Trader':'conta-mãe';
  const executable=await readFile(new URL('../mt5/TokaiMonitor.ex5',import.meta.url));
  const settings=[
   '; TOKAI MONITOR — '+alvo+'. Mesmo arquivo para todos os computadores. Não compartilhe.',
@@ -33,11 +34,12 @@ async function monitorZip({key,name,account,origin}){
  const readme=[
   'TOKAI MONITOR — PACOTE DA '+alvo.toUpperCase(),
   '',
-  'Este monitor apenas LÊ a '+alvo+' (login '+cleanSetValue(account)+') e envia os dados ao servidor Tokai. Ele não opera.',
+  'Este monitor apenas LÊ a '+alvo+' (login '+cleanSetValue(account)+(server?', servidor '+cleanSetValue(server):'')+') e envia os dados ao servidor Tokai. Ele não opera.',
+  radar?'Este pacote é DESTE computador ('+cleanSetValue(name.replace(/^RADAR TRADER · ?/,'')||'professor')+'). Cada computador de professor tem o seu próprio pacote; não copie este ZIP para outro computador.':'',
   'Este mesmo pacote pode ser instalado em todos os computadores da equipe. Revogar a chave no painel desativa todos de uma vez.',
   '',
   'INSTALAÇÃO',
-  '1. No MetaTrader 5 logado na '+alvo+', abra Arquivo > Abrir Pasta de Dados > MQL5 > Experts.',
+  '1. No MetaTrader 5 logado na '+alvo+(server?' (conta '+cleanSetValue(account)+' no servidor '+cleanSetValue(server)+')':'')+', abra Arquivo > Abrir Pasta de Dados > MQL5 > Experts.',
   '2. Copie TokaiMonitor.ex5 para essa pasta e reinicie o MT5 (ou clique com o botão direito em Experts > Atualizar).',
   '3. Em Ferramentas > Opções > Expert Advisors, marque Permitir WebRequest e adicione '+cleanSetValue(origin).replace(/\/$/,''),
   '4. Abra um gráfico XAUUSD (ou o símbolo de ouro da corretora) e arraste o TokaiMonitor para ele.',
@@ -96,7 +98,7 @@ async function installerZip({license,agent,origin}){
 const allowed=(supplied,expected)=>typeof expected==='string'&&expected.length>=32&&timingSafeEqual(hash(supplied),hash(expected));
 const copyServiceActive=(entry,time)=>entry?.user_status==='active'&&entry?.membership_status==='active'&&(!entry.membership_access_until||Number(entry.membership_access_until)>=time);
 const copyAccessUntil=value=>{if(value===null||value==='')return null;if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return undefined;const time=Date.parse(value+'T14:59:59.999Z');return Number.isSafeInteger(time)&&time>0?time:undefined;};
-export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken,source='principal',masterAccount='',radarAccount='',teamNames=[],origin='https://photosfulicadastro-glitch.github.io',now=()=>Date.now(),integration=null,portalSignupUrl=process.env.PORTAL_SIGNUP_URL||'',copyAutoRelease=process.env.COPY_AUTO_RELEASE==='1',copyEngine=process.env.COPY_ENGINE!=='0'}={}) {
+export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken,source='principal',masterAccount='',radarAccount='',radarServer='',teamNames=[],origin='https://photosfulicadastro-glitch.github.io',now=()=>Date.now(),integration=null,portalSignupUrl=process.env.PORTAL_SIGNUP_URL||'',copyAutoRelease=process.env.COPY_AUTO_RELEASE==='1',copyEngine=process.env.COPY_ENGINE!=='0'}={}) {
  const roomOnly=!copyEngine;
  if(!ingestToken||!viewerToken||ingestToken.length<32||viewerToken.length<32||ingestToken===viewerToken)throw Error('Configure duas chaves diferentes, com pelo menos 32 caracteres');
  const db=storage||sqliteStore(dbPath);
@@ -163,7 +165,7 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
     const key=randomBytes(32).toString('base64url');
     const created=await db.auth.monitorCreate({id:randomUUID(),name:used.name,hash:createHash('sha256').update(key).digest('hex'),now:now()});
     for(const old of await db.auth.monitorList())if(old.name===used.name&&!old.revoked_at&&old.id!==created.id)await db.auth.monitorRevoke(old.id,now());
-    const bundle=await monitorZip({key,name:used.name,account:used.account,origin});
+    const bundle=await monitorZip({key,name:used.name,account:used.account,origin,server:isRadarName(used.name)?radarServer:''});
     return sendZip(zipName(used.name),bundle);
    }
    return html(405,'Método não permitido','');
@@ -196,7 +198,7 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    }
    if(req.url==='/v1/admin/monitors'&&req.method==='GET'){
     if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
-    return send(200,{monitors:await db.auth.monitorList(),team_names:teamNames,master_account:/^[0-9]{3,12}$/.test(String(masterAccount))?String(masterAccount):'',radar_account:/^[0-9]{3,12}$/.test(String(radarAccount))?String(radarAccount):''});
+    return send(200,{monitors:await db.auth.monitorList(),team_names:teamNames,master_account:/^[0-9]{3,12}$/.test(String(masterAccount))?String(masterAccount):'',radar_server:String(radarServer||'').slice(0,60),radar_account:/^[0-9]{3,12}$/.test(String(radarAccount))?String(radarAccount):''});
    }
    if(req.url==='/v1/admin/monitors'&&req.method==='POST'){
     if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
@@ -208,21 +210,21 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    }
    if(req.url==='/v1/admin/monitors/package'&&req.method==='POST'){
     if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
-    const b=await readJson(req),name=typeof b.name==='string'?b.name.trim():'',account=String(b.account||(name===RADAR_LABEL?radarAccount:masterAccount)||'').trim();
+    const b=await readJson(req),name=typeof b.name==='string'?b.name.trim():'',account=String(b.account||(isRadarName(name)?radarAccount:masterAccount)||'').trim();
     if(!name||name.length>80)return send(400,{error:'Informe um nome de até 80 caracteres para o computador.'});
-    if(!/^[0-9]{3,12}$/.test(account))return send(400,{error:name===RADAR_LABEL?'Informe o login numérico da conta MT5 do Radar.':'Informe o login numérico da conta-mãe MT5.'});
+    if(!/^[0-9]{3,12}$/.test(account))return send(400,{error:isRadarName(name)?'Informe o login numérico da conta MT5 do Radar.':'Informe o login numérico da conta-mãe MT5.'});
     try{await access(new URL('../mt5/TokaiMonitor.ex5',import.meta.url));}catch{return send(503,{error:'O arquivo TokaiMonitor.ex5 ainda não está no servidor.'});}
     const key=randomBytes(32).toString('base64url');
     const created=await db.auth.monitorCreate({id:randomUUID(),name,hash:createHash('sha256').update(key).digest('hex'),now:now()});
     for(const old of await db.auth.monitorList())if(old.name===name&&!old.revoked_at&&old.id!==created.id)await db.auth.monitorRevoke(old.id,now());
-    const bundle=await monitorZip({key,name,account,origin});
+    const bundle=await monitorZip({key,name,account,origin,server:isRadarName(name)?radarServer:''});
     return sendZip(zipName(name),bundle);
    }
    if(req.url==='/v1/admin/monitors/link'&&req.method==='POST'){
     if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
-    const b=await readJson(req),name=typeof b.name==='string'?b.name.trim():'',account=String(b.account||(name===RADAR_LABEL?radarAccount:masterAccount)||'').trim();
+    const b=await readJson(req),name=typeof b.name==='string'?b.name.trim():'',account=String(b.account||(isRadarName(name)?radarAccount:masterAccount)||'').trim();
     if(!name||name.length>80)return send(400,{error:'Informe um nome de até 80 caracteres para o computador.'});
-    if(!/^[0-9]{3,12}$/.test(account))return send(400,{error:name===RADAR_LABEL?'Informe o login numérico da conta MT5 do Radar.':'Informe o login numérico da conta-mãe MT5.'});
+    if(!/^[0-9]{3,12}$/.test(account))return send(400,{error:isRadarName(name)?'Informe o login numérico da conta MT5 do Radar.':'Informe o login numérico da conta-mãe MT5.'});
     const token=randomBytes(32).toString('base64url'),expires=now()+24*60*60*1000;
     await db.auth.linkCreate({id:randomUUID(),hash:createHash('sha256').update(token).digest('hex'),name,account,now:now(),expires});
     return send(201,{url:origin.replace(/\/$/,'')+'/api/v1/monitor/download/'+token,expires_at:expires});
@@ -405,7 +407,7 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    let monitorId=null,operator=null,radarFeed=false;
    if(ingestion&&!allowed(token,ingestToken)){
     const found=/^[A-Za-z0-9_-]{43}$/.test(token)?await db.auth.monitorByHash(createHash('sha256').update(token).digest('hex')):null;
-    if(!found)return send(401,{error:'Acesso não autorizado'});monitorId=found.id;radarFeed=found.name===RADAR_LABEL;operator={id:found.id,name:radarFeed?RADAR_LABEL:MASTER_LABEL};
+    if(!found)return send(401,{error:'Acesso não autorizado'});monitorId=found.id;radarFeed=isRadarName(found.name);operator={id:found.id,name:radarFeed?RADAR_LABEL:MASTER_LABEL};
    }else if(!ingestion&&!user)return send(401,{error:'Acesso não autorizado'});
    const signalsPlan=isAdmin||roomOnly||['signals','signals_copy'].includes(user?.plan_code);
    if((req.url==='/v1/state'||req.url==='/v1/radar/state'||req.url.startsWith('/v1/push'))&&user&&!signalsPlan)return send(403,{error:'Seu plano não inclui o painel de sinais.'});
@@ -482,6 +484,6 @@ function validate(s,source){
 if(process.argv[1]&&import.meta.url===new URL(process.argv[1],'file:').href){
  if(!process.env.DATABASE_URL)throw Error('DATABASE_URL é obrigatória no servidor');
  const storage=await postgresStore(process.env.DATABASE_URL);
- const server=createApi({storage,dbPath:process.env.DB_PATH||'tokai.sqlite',ingestToken:process.env.INGEST_TOKEN,viewerToken:process.env.VIEWER_TOKEN,masterAccount:process.env.MASTER_ACCOUNT||'',radarAccount:process.env.RADAR_ACCOUNT||'',teamNames:['CONTA MÃE',RADAR_LABEL],source:process.env.MT5_SOURCE||'principal',origin:process.env.APP_ORIGIN});
+ const server=createApi({storage,dbPath:process.env.DB_PATH||'tokai.sqlite',ingestToken:process.env.INGEST_TOKEN,viewerToken:process.env.VIEWER_TOKEN,masterAccount:process.env.MASTER_ACCOUNT||'',radarAccount:process.env.RADAR_ACCOUNT||'',radarServer:process.env.RADAR_SERVER||'',teamNames:['CONTA MÃE',RADAR_LABEL],source:process.env.MT5_SOURCE||'principal',origin:process.env.APP_ORIGIN});
  server.listen(Number(process.env.PORT||8080),'0.0.0.0',()=>console.log('TOKAI API iniciada'));
 }

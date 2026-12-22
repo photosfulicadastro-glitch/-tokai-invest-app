@@ -99,3 +99,19 @@ test('pacote do Radar usa a conta do Radar e o nome RADAR TRADER',async()=>{
   assert.equal((await rq('/v1/admin/monitors/package',admin,{name:'RADAR TRADER',account:'abc'})).s,400);
  }finally{await close();}
 });
+
+test('pacote por professor: nome RADAR TRADER · Prof, conta e servidor no pacote, feed radar, chaves independentes',async()=>{
+ const {rq,admin,close}=await setup({radarAccount:'41279914',radarServer:'Exness-MT5Trial3'});
+ try{
+  assert.equal((await rq('/v1/admin/monitors',admin)).d.radar_server,'Exness-MT5Trial3');
+  const a=await rq('/v1/admin/monitors/package',admin,{name:'RADAR TRADER · Prof. Ana'});
+  if(a.s===503)return;
+  assert.equal(a.s,200);
+  const ta=a.d.toString('latin1');
+  assert.match(ta,/ExpectedAccount=41279914/);assert.match(ta,/Exness-MT5Trial3/);assert.match(ta,/Prof\. Ana/);
+  const b=await rq('/v1/admin/monitors/package',admin,{name:'RADAR TRADER · Prof. Bia'});
+  assert.equal(b.s,200);
+  const ativos=(await rq('/v1/admin/monitors',admin)).d.monitors.filter(m=>!m.revoked_at).map(m=>m.name).sort();
+  assert.deepEqual(ativos,['RADAR TRADER · Prof. Ana','RADAR TRADER · Prof. Bia']); // gerar o da Bia não derruba o da Ana
+ }finally{await close();}
+});
