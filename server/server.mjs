@@ -422,7 +422,8 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
     const cfg=JSON.parse(await db.auth.settingGet('live')||'{}');const src=cfg.source;
     return send(200,{enabled:!!(cfg.enabled&&src),embed_url:cfg.enabled?embedUrl(src):null,...(isAdmin?{source:src?(src.kind==='channel'?'channel/':'')+src.id:'',kind:src?.kind||null}:{})});
    }
-   if(ingestion&&req.url==='/v1/panel-hint'&&radarFeed)return send(200,{ok:true});
+   // O painel do operador (compra/venda 1x-8x e fechar) é do Radar Trader: avisos de outras contas não mexem nele.
+   if(ingestion&&req.url==='/v1/panel-hint'&&!radarFeed)return send(200,{ok:true});
    if(ingestion&&req.url==='/v1/panel-hint'){
     const b=await readJson(req,500),c=Number(b.hover),t=Date.now();
     const act={301:'close_positive',302:'close_negative',303:'close_all'};

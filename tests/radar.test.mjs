@@ -34,9 +34,11 @@ test('Radar Trader guarda a conta educativa à parte da conta Copy',async()=>{
   assert.equal(r.online,true);assert.equal(r.state.bid,2100);assert.deepEqual(r.deals.map(d=>d.id),['900']);
   assert.equal(c.state.bid,1900);assert.deepEqual(c.deals.map(d=>d.id),['1']);
   assert.equal(r.professor,null);
-  // Aviso de mouse do MT5 do Radar não mexe no painel da conta Copy.
-  assert.equal((await rq('/v1/panel-hint',radar,{hover:101})).s,200);
+  // O painel do operador é do Radar: o aviso de mouse do MT5 do Radar aparece, o da conta Copy é ignorado.
+  assert.equal((await rq('/v1/panel-hint',ingest,{hover:203})).s,200);
   assert.equal((await rq('/v1/room/panel',admin)).d.point,null);
+  assert.equal((await rq('/v1/panel-hint',radar,{hover:101})).s,200);
+  assert.deepEqual((await rq('/v1/room/panel',admin)).d.point,{side:'buy',n:1});
  }finally{await close();}
 });
 
