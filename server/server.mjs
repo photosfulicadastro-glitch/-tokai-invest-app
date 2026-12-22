@@ -35,7 +35,6 @@ async function monitorZip({key,name,account,origin,server=''}){
   'TOKAI MONITOR — PACOTE DA '+alvo.toUpperCase(),
   '',
   'Este monitor apenas LÊ a '+alvo+' (login '+cleanSetValue(account)+(server?', servidor '+cleanSetValue(server):'')+') e envia os dados ao servidor Tokai. Ele não opera.',
-  radar?'Este pacote é DESTE computador ('+cleanSetValue(name.replace(/^RADAR TRADER · ?/,'')||'professor')+'). Cada computador de professor tem o seu próprio pacote; não copie este ZIP para outro computador.':'',
   'Este mesmo pacote pode ser instalado em todos os computadores da equipe. Revogar a chave no painel desativa todos de uma vez.',
   '',
   'INSTALAÇÃO',
