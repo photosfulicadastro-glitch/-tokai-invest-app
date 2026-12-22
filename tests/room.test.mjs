@@ -54,13 +54,17 @@ test('modo Trade Room: plano único, sem Copy, sinais liberados e guia do copy n
   assert.deepEqual(pn.mark,{side:'buy',n:3});assert.deepEqual(pn.point,{side:'sell',n:5});assert.equal(pn.action.type,'close_all');
   const ING='i'.repeat(40);
   assert.equal((await t.rq('/v1/panel-hint',tok,{hover:205})).s,401);
-  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:999})).s,400);
-  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:207})).s,200);
+  const RADAR=(await t.rq('/v1/admin/monitors',admin,{name:'RADAR TRADER'})).d.key;
+  // O painel do operador é do Radar Trader: o aviso da conta Copy (chave antiga) é aceito mas ignorado.
+  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:201})).s,200);
+  assert.deepEqual((await t.rq('/v1/room/panel',tok)).d.point,{side:'sell',n:5}); // continua o que o admin marcou
+  assert.equal((await t.rq('/v1/panel-hint',RADAR,{hover:999})).s,400);
+  assert.equal((await t.rq('/v1/panel-hint',RADAR,{hover:207})).s,200);
   assert.deepEqual((await t.rq('/v1/room/panel',tok)).d.point,{side:'sell',n:7});
-  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:303})).s,200);
+  assert.equal((await t.rq('/v1/panel-hint',RADAR,{hover:303})).s,200);
   const pn2=(await t.rq('/v1/room/panel',tok)).d;assert.equal(pn2.point,null);assert.equal(pn2.action.type,'close_all');
-  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:0})).s,200);
-  assert.equal((await t.rq('/v1/panel-hint',ING,{hover:103})).s,200);
+  assert.equal((await t.rq('/v1/panel-hint',RADAR,{hover:0})).s,200);
+  assert.equal((await t.rq('/v1/panel-hint',RADAR,{hover:103})).s,200);
   assert.deepEqual((await t.rq('/v1/room/panel',tok)).d.point,{side:'buy',n:3});
   assert.equal((await t.rq('/v1/admin/copy-guide',admin,{link:'http://x.com'})).s,400);
   assert.equal((await t.rq('/v1/admin/copy-guide',admin,{title:'Copy na Monaxa',link:'https://monaxa.com/x',text:'Passo 1'})).s,200);
