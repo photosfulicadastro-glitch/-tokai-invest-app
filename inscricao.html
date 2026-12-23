@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061225">
+<title>Inscrição · Campeonato Trade Room</title>
+<style>
+:root{--bg:#061225;--card:#0d2040;--line:#2f5d8a;--fg:#f5f7fb;--mut:#c9d6ea;--gold:#ffd272;--ok:#5fe3a1;--bad:#ffb3bd;--blue:#2f8cff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#10305e 0,transparent 60%),var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:720px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left)) 60px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.brand{font-weight:800;letter-spacing:.08em;color:#9fd0ff}
+button.lang{background:#0a1e38;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+h1{font-size:34px;line-height:1.15;margin:14px 0 6px}
+.lead{color:var(--mut);margin:0 0 16px}
+.note{border:1px solid #856332;border-left:5px solid var(--gold);border-radius:12px;background:linear-gradient(150deg,#2a2112,#0a1427 70%);padding:14px 16px;margin:0 0 16px}
+.status{border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:12px;background:#0a1e38;padding:12px 16px;margin:0 0 16px}
+.status.closed{border-left-color:var(--gold)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 16px}
+.card h2{margin:0 0 8px;font-size:22px}
+ul{margin:8px 0 0 20px;padding:0}li{margin:4px 0}
+form{display:grid;gap:14px}
+label{font-weight:700;font-size:17px;display:block;margin-bottom:4px}
+input[type=text],input[type=email],input[type=tel]{width:100%;font:inherit;font-size:19px;padding:13px;border-radius:10px;border:1px solid #5b86b3;background:#061225;color:var(--fg)}
+input:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.hint{color:var(--mut);font-size:16px;margin-top:3px}
+.consent{display:flex;gap:12px;align-items:flex-start;font-weight:400}
+.consent input{width:24px;height:24px;margin-top:5px;flex:none}
+button.go{font:inherit;font-size:20px;font-weight:800;padding:16px;border-radius:12px;border:0;background:linear-gradient(#ffd878,#f0a821);color:#201500;cursor:pointer}
+button.go:disabled{opacity:.6}
+.err{color:var(--bad);font-weight:700}
+.done{border-left-color:var(--ok)}
+.hp{position:absolute;left:-9999px;height:0;overflow:hidden}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><span class="brand">TRADE ROOM</span><button class="lang" id="lang" type="button">EN</button></div>
+<h1 data-i="title"></h1>
+<p class="lead" data-i="lead"></p>
+<div class="note" data-i="purpose"></div>
+<div class="status" id="status"></div>
+<div class="card" id="rules"></div>
+<div class="card" id="formcard">
+<h2 data-i="formtitle"></h2>
+<form id="f" novalidate>
+<div class="hp"><label>Website <input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
+<div><label for="name" data-i="name"></label><input type="text" id="name" maxlength="80" autocomplete="name" required></div>
+<div><label for="email" data-i="email"></label><input type="email" id="email" maxlength="120" autocomplete="email" required></div>
+<div><label for="nick" data-i="nick"></label><input type="text" id="nick" maxlength="20" autocomplete="off" required><div class="hint" data-i="nickhint"></div></div>
+<div><label for="account" data-i="account"></label><input type="text" id="account" inputmode="numeric" maxlength="12" autocomplete="off" required><div class="hint" data-i="accounthint"></div></div>
+<div><label for="server" data-i="server"></label><input type="text" id="server" maxlength="60" placeholder="Exness-MT5Trial3" autocomplete="off"></div>
+<label class="consent"><input type="checkbox" id="consent"><span data-i="consent"></span></label>
+<div class="err" id="err" role="alert"></div>
+<button class="go" id="send" type="submit" data-i="send"></button>
+</form>
+</div>
+<div class="card status done" id="done" hidden><h2 data-i="donetitle"></h2><p data-i="donetext"></p></div>
+</div>
+<script>
+const D={
+pt:{title:'Inscrição no Campeonato Trade Room',lead:'Preencha os dados abaixo para pedir a sua participação. O professor analisa o pedido e envia o seu acesso e as instruções por e-mail.',
+purpose:'<b>Foco na evolução, não na disputa.</b> O campeonato acompanha a performance, a disciplina e a consistência de cada participante. Não é uma competição.',
+formtitle:'Seus dados',name:'Nome completo',email:'E-mail',nick:'Apelido no ranking (3 a 20 caracteres)',nickhint:'É o nome que aparece para todos no placar.',account:'Número da conta DEMO do MT5',accounthint:'Somente números. Conta DEMO em dólar (USD).',server:'Corretora / servidor da conta (opcional, qualquer corretora)',
+consent:'Autorizo aparecer no ranking com este apelido e que os professores vejam o resultado da minha conta demo.',send:'Enviar pedido',sending:'Enviando…',
+donetitle:'Pedido recebido!',donetext:'Obrigado. Assim que o professor aprovar, você recebe por e-mail o acesso ao Trade Room e o passo a passo para instalar o monitor.',
+rulesTitle:'Regras do campeonato',r1:'Conta <b>DEMO</b> em <b>dólar (USD)</b>, tipo de conta padrão, saldo inicial <b>US$ 10.000</b> e alavancagem <b>1:2.000</b>. Pode ser de <b>qualquer corretora</b>.',r2:'Só o ativo <b>XAUUSD</b> (ouro) conta para o ranking.',r3:'Inscrição de <b>1 mês</b>; depois o campeonato roda <b>2 meses seguidos</b>, com um único ranking.',r4:'Mínimo de <b>10 dias operados</b> na temporada. Com menos que isso, a conta é desclassificada.',r5:'Depósito ou saque na conta demo desclassifica. Conta real nunca é aceita.',r6:'O ranking é pelo <b>retorno percentual da temporada</b>.',
+open:(s)=>'<b>Inscrições abertas</b> para o campeonato de <b>'+s+'</b>.',closed:(s)=>'<b>Inscrições fechadas.</b> O campeonato de <b>'+s+'</b> está em andamento. As próximas inscrições abrem no mês anterior à próxima temporada.',
+fail:'Não foi possível enviar agora. Tente novamente.',conn:'Não foi possível conectar. Verifique a internet e tente novamente.'},
+en:{title:'Trade Room Championship Registration',lead:'Fill in the details below to ask to take part. The teacher reviews your request and emails you the access and instructions.',
+purpose:'<b>Focus on evolution, not on competing.</b> The championship tracks each participant\'s performance, discipline and consistency. It is not a competition.',
+formtitle:'Your details',name:'Full name',email:'Email',nick:'Ranking nickname (3 to 20 characters)',nickhint:'This is the name everyone sees on the scoreboard.',account:'MT5 DEMO account number',accounthint:'Digits only. A DEMO account in US dollars (USD).',server:'Broker / account server (optional, any broker)',
+consent:'I agree to appear in the ranking with this nickname and let the teachers see the result of my demo account.',send:'Submit request',sending:'Sending…',
+donetitle:'Request received!',donetext:'Thank you. Once the teacher approves it, you will receive by email your Trade Room access and the step-by-step guide to install the monitor.',
+rulesTitle:'Championship rules',r1:'<b>DEMO</b> account in <b>US dollars (USD)</b>, standard account type, starting balance <b>US$ 10,000</b> and leverage <b>1:2,000</b>. It can be from <b>any broker</b>.',r2:'Only <b>XAUUSD</b> (gold) counts toward the ranking.',r3:'Registration lasts <b>1 month</b>; then the championship runs for <b>2 consecutive months</b>, with a single ranking.',r4:'Minimum of <b>10 traded days</b> in the season. With fewer, the account is disqualified.',r5:'Any deposit or withdrawal on the demo account disqualifies it. Real accounts are never accepted.',r6:'The ranking is by the <b>percentage return of the season</b>.',
+open:(s)=>'<b>Registration is open</b> for the <b>'+s+'</b> championship.',closed:(s)=>'<b>Registration is closed.</b> The <b>'+s+'</b> championship is under way. The next registration opens the month before the next season.',
+fail:'Could not send right now. Please try again.',conn:'Could not connect. Check your internet and try again.'}
+};
+const MES={pt:['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],en:['January','February','March','April','May','June','July','August','September','October','November','December']};
+let lang=(()=>{try{const s=localStorage.getItem('tokai.lang');if(s==='en'||s==='pt')return s;}catch{}return /^pt/i.test(navigator.language||'')?'pt':'en';})();
+let SEASON=null;
+const $=id=>document.getElementById(id);
+function apiBase(){const c=/(^|\.)tokaiinvest\.jp$/.test(location.hostname)?'/api':(window.TOKAI_API_URL||'/api');try{return new URL(c,location.origin).href.replace(/\/$/,'');}catch{return location.origin+'/api';}}
+function label(se){const m=x=>{const r=/^(\d{4})-(\d{2})$/.exec(x||'');return r?MES[lang][+r[2]-1]:'';};return m(se.start_label)+(lang==='pt'?' e ':' and ')+m(se.end_label)+' '+String(se.end_label).slice(0,4);}
+function paint(){
+ const t=D[lang];document.documentElement.lang=lang==='pt'?'pt-BR':'en';
+ document.querySelectorAll('[data-i]').forEach(e=>{const v=t[e.dataset.i];if(typeof v==='string')e.innerHTML=v;});
+ $('lang').textContent=lang==='pt'?'EN':'PT';$('lang').setAttribute('aria-label',lang==='pt'?'Switch to English':'Mudar para português');
+ $('rules').innerHTML='<h2>'+t.rulesTitle+'</h2><ul>'+['r1','r2','r3','r4','r5','r6'].map(k=>'<li>'+t[k]+'</li>').join('')+'</ul>';
+ $('send').textContent=$('send').disabled?t.sending:t.send;
+ if(SEASON){const open=SEASON.registration_open;$('status').className='status'+(open?'':' closed');$('status').innerHTML=(open?t.open:t.closed)(label(SEASON));$('formcard').hidden=!open||!$('done').hidden;}
+}
+$('lang').onclick=()=>{lang=lang==='pt'?'en':'pt';try{localStorage.setItem('tokai.lang',lang);}catch{}paint();};
+$('f').addEventListener('submit',async e=>{
+ e.preventDefault();$('err').textContent='';
+ const body={name:$('name').value,email:$('email').value,nickname:$('nick').value,account:$('account').value.trim(),server:$('server').value,consent:$('consent').checked,website:$('website').value,lang};
+ $('send').disabled=true;paint();
+ try{
+  const r=await fetch(apiBase()+'/v1/arena/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let d={};try{d=await r.json();}catch{}
+  if(r.ok){$('formcard').hidden=true;$('done').hidden=false;window.scrollTo(0,0);}
+  else $('err').textContent=(lang==='en'&&d.error_en)||d.error||D[lang].fail;
+ }catch{$('err').textContent=D[lang].conn;}
+ $('send').disabled=false;paint();
+});
+paint();
+fetch(apiBase()+'/v1/arena/season',{cache:'no-store'}).then(r=>r.json()).then(d=>{SEASON=d.season;paint();}).catch(()=>{});
+</script>
+</body>
+</html>

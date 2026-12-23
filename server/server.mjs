@@ -17,6 +17,8 @@ const cleanSetValue=value=>String(value??'').replace(/[\r\n]/g,'').trim();
 const MASTER_LABEL='CONTA MÃE';
 const RADAR_LABEL='RADAR TRADER';
 const isRadarName=n=>typeof n==='string'&&(n===RADAR_LABEL||n.startsWith(RADAR_LABEL+' · '));
+const bi=(pt,en)=>({error:pt,error_en:en});
+const applyHits=new Map();
 const ARENA_PREFIX='CAMPEONATO · ';
 const isArenaName=n=>typeof n==='string'&&n.startsWith(ARENA_PREFIX);
 const zipName=name=>'tokai-monitor-'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'.zip';
@@ -491,6 +493,44 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
     if(!await db.arena.setStatus(b.user_id,b.status,now()))return send(404,{error:'Cadastro não encontrado.'});
     return send(200,{ok:true});
    }
+   if(req.url==='/v1/arena/season'&&req.method==='GET'){
+    const S=seasonInfo(Math.floor(now()/1000));
+    return send(200,{season:{phase:S.phase,id:S.id,start_label:S.start_label,end_label:S.end_label,starts_at:S.start*1000,ends_at:S.end*1000,registration_open:S.registration_open},config:{balance:ARENA.balance,leverage:ARENA.leverage,min_days:ARENA.minDays}});
+   }
+   // Pedido de inscrição público (para quem não é aluno): não cria acesso, só entra na fila do professor.
+   if(req.url==='/v1/arena/apply'&&req.method==='POST'){
+    const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').pop().trim();
+    const t0=Math.floor(now()/60000);const hk='h'+Math.floor(t0/60);
+    const cnt=applyHits.get(ip+hk)||0,all=applyHits.get('*'+hk)||0;
+    if(cnt>=5||all>=200)return send(429,bi('Muitas tentativas. Tente novamente mais tarde.','Too many attempts. Please try again later.'));
+    applyHits.set(ip+hk,cnt+1);applyHits.set('*'+hk,all+1);if(applyHits.size>5000)applyHits.clear();
+    const S=seasonInfo(Math.floor(now()/1000));
+    if(!S.registration_open)return send(403,bi('As inscrições estão encerradas. O campeonato está em andamento; as próximas inscrições abrem no mês anterior à próxima temporada.','Registration is closed. The championship is under way; the next registration opens the month before the next season.'));
+    const b=await readJson(req,4000),clean=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):'';
+    if(b.website)return send(201,{ok:true});
+    const name=clean(b.name,80),email=clean(b.email,120).toLowerCase(),nick=clean(b.nickname,20),account=clean(b.account,12),server=clean(b.server,60),lang=b.lang==='en'?'en':'pt';
+    if(name.length<2)return send(400,bi('Informe o seu nome.','Enter your name.'));
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return send(400,bi('Informe um e-mail válido.','Enter a valid email address.'));
+    if(!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{2,19}$/u.test(nick))return send(400,bi('Escolha um apelido de 3 a 20 letras ou números.','Choose a nickname of 3 to 20 letters or numbers.'));
+    if(!/^[0-9]{3,12}$/.test(account))return send(400,bi('Informe só os números da sua conta DEMO do MT5.','Enter only the digits of your MT5 DEMO account number.'));
+    if(b.consent!==true)return send(400,bi('Marque a autorização para aparecer no ranking com o apelido.','Tick the consent to appear in the ranking with your nickname.'));
+    const apps=await db.arena.applyList();
+    if(apps.some(a=>a.season===S.id&&a.status!=='rejected'&&(a.account===account||a.email===email||a.nickname.toLowerCase()===nick.toLowerCase())))return send(409,bi('Já existe um pedido com este e-mail, apelido ou conta.','A request with this email, nickname or account already exists.'));
+    if(await db.arena.byAccount(account)||await db.arena.nickTaken(nick,''))return send(409,bi('Esta conta ou apelido já está cadastrado.','This account or nickname is already registered.'));
+    await db.arena.applyCreate({id:randomUUID(),season:S.id,name,email,nickname:nick,account,server,lang,now:now()});
+    return send(201,{ok:true});
+   }
+   if(req.url==='/v1/admin/arena/applications'&&req.method==='GET'){
+    if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
+    return send(200,{applications:(await db.arena.applyList()).map(a=>({...a,created_at:Number(a.created_at)}))});
+   }
+   if(req.url==='/v1/admin/arena/application-decide'&&req.method==='POST'){
+    if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
+    const b=await readJson(req,1000);
+    if(typeof b.id!=='string'||!['approved','rejected','pending'].includes(b.status))return send(400,{error:'Pedido inválido.'});
+    if(!await db.arena.applySet(b.id,b.status,now()))return send(404,{error:'Pedido não encontrado.'});
+    return send(200,{ok:true});
+   }
    if(await integ.route(req,send))return;
    if(await auth.route(req,send,isAdmin,token))return;
    let monitorId=null,operator=null,radarFeed=false,arenaUser='';
@@ -505,7 +545,7 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    const signalsPlan=isAdmin||roomOnly||['signals','signals_copy'].includes(user?.plan_code);
    if((req.url==='/v1/state'||req.url==='/v1/radar/state'||req.url.startsWith('/v1/push'))&&user&&!signalsPlan)return send(403,{error:'Seu plano não inclui o painel de sinais.'});
    // ===== Campeonato do mês (contas demo dos alunos) =====
-   const bi=(pt,en)=>({error:pt,error_en:en});
+
    if(arenaIngest){
     const reg=await db.arena.byUser(arenaUser);
     if(!reg||reg.status!=='approved')return send(403,bi('Cadastro do campeonato não aprovado.','Championship registration not approved.'));
