@@ -17,6 +17,9 @@
         reverse_proxy api:8080
     }
 
+    # Campeonato do mês (página estática). Sem a barra final, o try_files cairia no app.
+    redir /campeonato /campeonato/ 308
+
     handle {
         header Cache-Control "no-cache"
         root * /srv
