@@ -280,6 +280,7 @@ function candleView(){
  items.forEach(it=>{
   posLines+=`<line data-position-entry x1="${L}" x2="${W}" y1="${it.ye}" y2="${it.ye}" stroke="#7aa7ff" stroke-width="1" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"><title>Entrada ${it.buy?'compra':'venda'} · ${num(it.entry)}</title></line>`;
  });
+ items.forEach(it=>{[['sl','SL','Stop Loss','#ff5a6a'],['tp','TP','Take Profit','#19d27a']].forEach(([k,lb,nm,c])=>{const v=Number(it.p[k]);if(!(Number.isFinite(v)&&v>0))return;const yy=clampY(v);tagYs.push(yy);posLines+=`<line data-position-${k} x1="${L}" x2="${W}" y1="${yy}" y2="${yy}" stroke="${c}" stroke-width="1.3" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"><title>${nm} · ${num(v)}</title></line>`;posAxis+=`<g data-axis-${k}><rect x="0" y="${yy-9}" width="85" height="18" fill="${c}"/><text x="6" y="${yy+4}" fill="#071321" font-size="11" font-weight="700">${lb} ${num(v)}</text></g>`;});});
  axis=levels.filter(({yy})=>!tagYs.some(t=>Math.abs(t-yy)<12)).map(axisRow).join('');
  const bd=items.map(it=>({...it}));spread(bd,24,T+11,H-B-13);
  bd.forEach(it=>{
