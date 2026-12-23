@@ -32,7 +32,7 @@ test('modo Trade Room: plano único, sem Copy, sinais liberados e guia do copy n
   assert.equal(act.s,200);assert.equal(act.d.user.plan_code,'room');assert.equal(act.d.user.room,true);
   const tok=act.d.token;
   assert.equal((await t.rq('/v1/me',tok)).d.user.room,true);
-  assert.equal((await t.rq('/v1/state',tok)).s,200);
+  assert.equal((await t.rq('/v1/radar/state',tok)).s,200);
   assert.equal((await t.rq('/v1/copy/me',tok)).s,410);
   assert.equal((await t.rq('/v1/admin/copy/overview',admin)).s,410);
   assert.equal((await t.rq('/v1/copy/activate','',{})).s,410);
