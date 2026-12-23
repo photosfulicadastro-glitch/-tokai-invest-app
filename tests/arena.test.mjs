@@ -186,3 +186,21 @@ test('inscrição só no mês de inscrição, com erro em português e inglês',
   void ana;
  }finally{await t.close();}
 });
+
+test('pedido público: valida, bloqueia duplicado, só no mês de inscrição e o professor lista e decide',async()=>{
+ const t=await setup();
+ try{
+  const ok={name:'John Smith',email:'john@example.com',nickname:'John Gold',account:'41279777',server:'Broker-Demo',lang:'en',consent:true};
+  assert.equal((await t.rq('/v1/arena/apply','',{...ok,email:'x'})).s,400);
+  assert.equal((await t.rq('/v1/arena/apply','',{...ok,consent:false})).s,400);
+  assert.equal((await t.rq('/v1/arena/apply','',ok)).s,201);
+  const dup=await t.rq('/v1/arena/apply','',{...ok,name:'Outro'});assert.equal(dup.s,409);assert.match(dup.d.error_en,/already/);
+  assert.equal((await t.rq('/v1/admin/arena/applications','')).s,403,'sem login não lista');
+  const list=(await t.rq('/v1/admin/arena/applications',t.admin)).d.applications;
+  assert.equal(list.length,1);assert.equal(list[0].status,'pending');assert.equal(list[0].lang,'en');
+  assert.equal((await t.rq('/v1/admin/arena/application-decide',t.admin,{id:list[0].id,status:'approved'})).s,200);
+  assert.equal((await t.rq('/v1/admin/arena/applications',t.admin)).d.applications[0].status,'approved');
+  CLOCK=NOW;
+  assert.equal((await t.rq('/v1/arena/apply','',{...ok,email:'b@example.com',nickname:'Outro Nick',account:'41279778'})).s,403,'fechado durante o campeonato');
+ }finally{await t.close();}
+});
