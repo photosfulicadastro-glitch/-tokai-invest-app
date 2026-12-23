@@ -49,13 +49,14 @@ test('aluno bloqueado perde o Copy no EA e recupera ao liberar',async()=>{
  }finally{await close();}
 });
 
-test('plano Copy não acessa /v1/state; Sinais e Sinais+Copy acessam',async()=>{
+test('/v1/state (Mirror) é só da administração; nenhum plano de aluno acessa',async()=>{
  const {rq,member,close}=await setup();
  try{
   const copy=await member('so.copy','copy','22222222'),sig=await member('so.sinais','signals'),both=await member('ambos','signals_copy','33333333');
   assert.equal((await rq('/v1/state',copy.token)).s,403);
-  assert.equal((await rq('/v1/state',sig.token)).s,200);
-  assert.equal((await rq('/v1/state',both.token)).s,200);
+  assert.equal((await rq('/v1/state',sig.token)).s,403);
+  assert.equal((await rq('/v1/state',both.token)).s,403);
+  assert.equal((await rq('/v1/radar/state',sig.token)).s,200);
  }finally{await close();}
 });
 
