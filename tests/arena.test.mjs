@@ -5,19 +5,22 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createApi} from '../server/server.mjs';
 import {sqliteStore} from '../server/storage.mjs';
-import {computeStudent,periodStarts} from '../server/arena.mjs';
+import {computeStudent,periodStarts,seasonInfo,ARENA} from '../server/arena.mjs';
 const PASSWORD='Senha9!xy',TERMS='signals-copy-risk-v2';
-const NOW=Date.UTC(2026,11,23,3,0,0); // 23/12/2026 12:00 no Japão
+const NOW=Date.UTC(2027,1,23,3,0,0); // 23/02/2027 12:00 no Japão (temporada fev–mar)
+const JAN=Date.UTC(2027,0,20,3,0,0); // mês de inscrição
+let CLOCK=JAN;
 async function setup({withExe=true}={}){
+ CLOCK=JAN;
  const dir=mkdtempSync(join(tmpdir(),'tokai-arena-')),storage=sqliteStore(join(dir,'a.sqlite')),admin='a'.repeat(40),ingest='i'.repeat(40);
  const exe=join(dir,'TokaiArena.ex5');if(withExe)writeFileSync(exe,Buffer.from('EX5-FALSO'));
- const server=createApi({storage,viewerToken:admin,ingestToken:ingest,origin:'https://traderoom.tokaiinvest.jp',now:()=>NOW,arenaExecutable:exe});
+ const server=createApi({storage,viewerToken:admin,ingestToken:ingest,origin:'https://traderoom.tokaiinvest.jp',now:()=>CLOCK,arenaExecutable:exe});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port;
  const raw=async(path,token='',body)=>fetch(base+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
  const rq=async(path,token='',body)=>{const r=await raw(path,token,body);let d=null;try{d=await r.json();}catch{}return {s:r.status,d};};
  const member=async(username)=>{
-  const inv=(await rq('/v1/admin/invites',admin,{username,name:username,plan:'signals'})).d;
+  const inv=(await rq('/v1/admin/invites',admin,{username,name:username,plan:'signals',access_until:'2027-12-31'})).d;
   const act=await rq('/v1/auth/activate','',{invite:inv.invite,password:PASSWORD,terms_accepted:true,terms_version:TERMS});
   return act.d.token;
  };
@@ -25,19 +28,22 @@ async function setup({withExe=true}={}){
  return {rq,raw,admin,ingest,member,close};
 }
 // Uma posição fechada: entrada e saída, em segundos UTC.
-const day=(d)=>Date.UTC(2026,11,d,1,0,0)/1000;
+const day=(d)=>Date.UTC(2027,1,d,1,0,0)/1000;
 const pos=(id,d,profit,extra={})=>[
  {id:'1'+id,position_id:id,symbol:'XAUUSD',type:'BUY',entry:0,time:day(d),volume:0.1,price:2000,profit:0,commission:-0.5,swap:0,fee:0,...extra},
  {id:'2'+id,position_id:id,symbol:'XAUUSD',type:'SELL',entry:1,time:day(d)+600,volume:0.1,price:2010,profit,commission:-0.5,swap:0,fee:0,...extra}
 ];
 const header=(over={})=>({account:'41279001',server:'Exness-MT5Trial3',company:'Exness',currency:'USD',leverage:2000,trade_mode:0,balance:10300,equity:10300,observed_at:NOW/1000,broker_time:NOW/1000,ea:'1.00',positions:[],deals:[],...over});
 async function approved(t,username='ana',nickname='Ana Gold',account='41279001'){
+ CLOCK=JAN;
  const tok=await t.member(username);
  assert.equal((await t.rq('/v1/arena/register',tok,{nickname,account,server:'Exness-MT5Trial3',consent:true})).s,201);
  const list=(await t.rq('/v1/admin/arena/accounts',t.admin)).d.accounts;
  const id=list.find(x=>x.nickname===nickname).user_id;
  assert.equal((await t.rq('/v1/admin/arena/decide',t.admin,{user_id:id,status:'approved'})).s,200);
- return {tok,id};
+ CLOCK=NOW;
+ const lg=await t.rq('/v1/auth/login','',{username,password:PASSWORD});if(!lg.d?.token)console.log('LOGIN',lg.s,JSON.stringify(lg.d));const again=lg.d.token;
+ return {tok:again,id};
 }
 const zipText=buf=>buf.toString('latin1');
 
@@ -111,7 +117,7 @@ test('ranking: elegibilidade, posição, visão do aluno sem dados de terceiros 
    const {tok}=await approved(t,user,nick,acct);
    const buf=Buffer.from(await (await t.raw('/v1/arena/package',tok,{})).arrayBuffer()).toString('latin1');
    const key=/IngestToken=([A-Za-z0-9_-]{43})/.exec(buf)[1];
-   const deals=[...extraDeals,...profits.flatMap((p,i)=>pos(String(100+i),1+i%9,p))].flat();
+   const deals=[...extraDeals,...profits.flatMap((p,i)=>pos(String(100+i),1+i%12,p))].flat();
    const total=profits.reduce((s,p)=>s+p-1,0);
    const r=await t.rq('/v1/arena/snapshot',key,header({account:acct,balance:10000+total,equity:10000+total,deals,positions:[{id:'900',symbol:'XAUUSD',side:'BUY',volume:0.1,price:2000,sl:1990,tp:0,profit:5}],...over}));
    assert.equal(r.s,200,JSON.stringify(r.d));
@@ -146,11 +152,37 @@ test('ranking: elegibilidade, posição, visão do aluno sem dados de terceiros 
 
 test('cálculo: mês e dia no horário do Japão, saldo do começo do mês e notas entre 0 e 100',()=>{
  const P=periodStarts(NOW/1000);
- assert.equal(P.label,'2026-12');assert.equal(P.month,Date.UTC(2026,10,30,15,0,0)/1000);
+ assert.equal(P.label,'2027-02');assert.equal(P.month,Date.UTC(2027,0,31,15,0,0)/1000);
  const deals=[...pos('1',1,100),...pos('2',22,-30)].flat();
  const m=computeStudent({state:header({balance:10070,positions:[]}),deals,stops:new Set(['1']),firstBalanceTime:null,now:NOW/1000});
  assert.equal(m.month,70-2);assert.equal(m.base,10070-68,'saldo do começo do mês');
  assert.equal(m.today,0);assert.equal(m.ops,2);assert.ok(m.pillars.every(v=>v>=0&&v<=100));
  const empty=computeStudent({state:header(),deals:[],stops:new Set(),firstBalanceTime:null,now:NOW/1000});
  assert.deepEqual(empty.pillars,[0,0,0]);assert.equal(empty.score,0);
+});
+
+test('temporadas: 1 mês de inscrição + 2 meses de campeonato contínuo, em ciclos de 3 meses',()=>{
+ const at=(y,m,d=15)=>Date.UTC(y,m,d,3,0,0)/1000;
+ const a=seasonInfo(at(2026,11));assert.equal(a.phase,'registration');assert.equal(a.id,'2027-02');
+ const b=seasonInfo(at(2027,0));assert.equal(b.phase,'registration');assert.equal(b.id,'2027-02');assert.equal(b.last,null);
+ const c=seasonInfo(at(2027,1));assert.equal(c.phase,'competition');assert.equal(c.id,'2027-02');assert.equal(c.end_label,'2027-03');
+ assert.equal(c.start,Date.UTC(2027,0,31,15,0,0)/1000);assert.equal(c.end,Date.UTC(2027,2,31,15,0,0)/1000);
+ const d=seasonInfo(at(2027,2,31));assert.equal(d.phase,'competition','31/03 ainda é campeonato');
+ const e=seasonInfo(at(2027,3));assert.equal(e.phase,'registration');assert.equal(e.id,'2027-05');assert.equal(e.last.id,'2027-02');
+ const f=seasonInfo(at(2027,4));assert.equal(f.phase,'competition');assert.equal(f.id,'2027-05');
+ assert.equal(seasonInfo(at(2027,6)).phase,'registration');assert.equal(seasonInfo(at(2027,7)).id,'2027-08');
+ assert.equal(ARENA.minDays,10);assert.equal(ARENA.minOps,undefined);
+});
+
+test('inscrição só no mês de inscrição, com erro em português e inglês',async()=>{
+ const t=await setup();
+ try{
+  const ana=await t.member('ana');
+  CLOCK=NOW;
+  const ana2=(await t.rq('/v1/auth/login','',{username:'ana',password:PASSWORD})).d.token;
+  const r=await t.rq('/v1/arena/register',ana2,{nickname:'Ana Gold',account:'41279001',consent:true});
+  assert.equal(r.s,403);assert.match(r.d.error,/encerradas/);assert.match(r.d.error_en,/closed/);
+  const me=(await t.rq('/v1/arena/me',ana2)).d;assert.equal(me.season.phase,'competition');assert.equal(me.config.min_days,10);assert.equal(me.config.min_ops,undefined);
+  void ana;
+ }finally{await t.close();}
 });

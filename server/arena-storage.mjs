@@ -1,11 +1,12 @@
 // Campeonato do mês: contas DEMO dos alunos, últimos dados recebidos e histórico de execuções.
 // Tabelas próprias: não mexem no estado da conta Copy nem do Radar.
 export const arenaSchema=`
-CREATE TABLE IF NOT EXISTS arena_accounts(user_id TEXT PRIMARY KEY,nickname TEXT NOT NULL,account TEXT NOT NULL,server TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending',consent_at BIGINT NOT NULL,created_at BIGINT NOT NULL,decided_at BIGINT);
+CREATE TABLE IF NOT EXISTS arena_accounts(user_id TEXT PRIMARY KEY,nickname TEXT NOT NULL,account TEXT NOT NULL,server TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending',season TEXT NOT NULL DEFAULT '',consent_at BIGINT NOT NULL,created_at BIGINT NOT NULL,decided_at BIGINT);
 CREATE UNIQUE INDEX IF NOT EXISTS arena_accounts_account ON arena_accounts(account);
 CREATE TABLE IF NOT EXISTS arena_state(user_id TEXT PRIMARY KEY,body TEXT NOT NULL,received BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS arena_deals(user_id TEXT NOT NULL,id TEXT NOT NULL,deal_time BIGINT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(user_id,id));
 CREATE INDEX IF NOT EXISTS arena_deals_time ON arena_deals(deal_time);
+CREATE TABLE IF NOT EXISTS arena_seasons(id TEXT PRIMARY KEY,body TEXT NOT NULL,created BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS arena_pos(user_id TEXT NOT NULL,pos_id TEXT NOT NULL,sl_set INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,pos_id));
 `;
 export function arenaRepository(query){
@@ -20,8 +21,15 @@ export function arenaRepository(query){
    return rows.some(r=>r.user_id!==exceptUser&&r.nickname.toLowerCase()===nick.toLowerCase());
   },
   async register(r){
-   await query('INSERT INTO arena_accounts(user_id,nickname,account,server,status,consent_at,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)',[r.user_id,r.nickname,r.account,r.server,'pending',r.now,r.now]);
+   await query('INSERT INTO arena_accounts(user_id,nickname,account,server,status,season,consent_at,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[r.user_id,r.nickname,r.account,r.server,'pending',r.season||'',r.now,r.now]);
   },
+  // Nova temporada: o mesmo aluno se cadastra de novo (conta pode mudar) e volta para análise.
+  async reregister(r){
+   await query("UPDATE arena_accounts SET nickname=$2,account=$3,server=$4,status='pending',season=$5,consent_at=$6,decided_at=NULL WHERE user_id=$1",[r.user_id,r.nickname,r.account,r.server,r.season,r.now]);
+  },
+  season:async id=>{const r=await one('SELECT body FROM arena_seasons WHERE id=$1',[id]);return r?JSON.parse(r.body):null;},
+  async saveSeason(id,body,now){await query('INSERT INTO arena_seasons(id,body,created) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING',[id,JSON.stringify(body),now]);},
+  async seasons(){return (await all('SELECT id,body FROM arena_seasons ORDER BY id DESC')).map(r=>JSON.parse(r.body));},
   async update(r){
    await query("UPDATE arena_accounts SET nickname=$2,account=$3,server=$4 WHERE user_id=$1",[r.user_id,r.nickname,r.account,r.server]);
   },

@@ -4,7 +4,7 @@ import {createAuth,HttpError,readJson,TERMS_VERSION} from './auth.mjs';
 import {createIntegration} from './integration.mjs';
 import {parseLiveSource,embedUrl} from './live-source.mjs';
 import {sqliteStore,postgresStore} from './storage.mjs';
-import {ARENA,computeStudent,eligible,issueText,periodStarts} from './arena.mjs';
+import {ARENA,computeStudent,eligible,issueText,seasonInfo} from './arena.mjs';
 import {createHash,timingSafeEqual,randomBytes,randomUUID} from 'node:crypto';
 import {readFile,access} from 'node:fs/promises';
 const hash=s=>createHash('sha256').update(s).digest();
@@ -71,17 +71,21 @@ async function arenaZip({key,account,nickname,origin,executable}){
   'SendSeconds=5',
   ''
  ].join('\r\n');
+ const D=ARENA.minDays,L=ARENA.leverage;
  const readme=[
-  'TOKAI CAMPEONATO DO MÊS — INSTALAÇÃO (aluno: '+cleanSetValue(nickname)+')',
+  'TOKAI CAMPEONATO — INSTALAÇÃO (aluno: '+cleanSetValue(nickname)+')',
+  'TOKAI CHAMPIONSHIP — INSTALLATION (student: '+cleanSetValue(nickname)+')',
   '',
+  '=== PORTUGUÊS ===',
   'Este monitor apenas LÊ a sua conta DEMO '+cleanSetValue(account)+' e envia o resultado ao Trade Room. Ele NÃO opera e não mexe nas suas ordens.',
   '',
   'REGRAS DO CAMPEONATO',
-  '- Somente conta DEMO, em dólar (USD), tipo de conta padrão, saldo inicial US$ 10.000 e alavancagem 1:'+ARENA.leverage+'.',
+  '- Inscrição de 1 mês; o campeonato dura 2 meses seguidos, com um único ranking.',
+  '- Somente conta DEMO, em dólar (USD), tipo de conta padrão, saldo inicial US$ 10.000 e alavancagem 1:'+L+'.',
   '- Somente o ativo XAUUSD conta para o ranking.',
-  '- Mínimo de '+ARENA.minOps+' operações e '+ARENA.minDays+' dias operados no mês.',
+  '- Mínimo de '+D+' dias operados na temporada. Com menos que isso a conta é desclassificada.',
   '- Depósito ou saque na conta demo desclassifica. Conta real nunca é aceita: o monitor recusa.',
-  '- O ranking oficial é pelo retorno percentual do mês. A nota (Resultado 40%, Consistência 30%, Disciplina 30%) mostra a qualidade do seu trade.',
+  '- O ranking oficial é pelo retorno percentual da temporada. A nota (Resultado 40%, Consistência 30%, Disciplina 30%) mostra a qualidade do seu trade.',
   '',
   'INSTALAÇÃO (MetaTrader 5 no computador, logado na conta '+cleanSetValue(account)+')',
   '1. No MT5, abra Arquivo > Abrir Pasta de Dados > MQL5 > Experts.',
@@ -96,6 +100,31 @@ async function arenaZip({key,account,nickname,origin,executable}){
   '- Deixe o MT5 aberto para o seu resultado aparecer ao vivo. Se fechar, o ranking usa o último envio e atualiza quando você abrir de novo.',
   '- Este pacote é só seu. Quem tiver o arquivo .set consegue enviar dados em seu nome. Baixar um novo pacote invalida o anterior.',
   '- Se aparecer "Envio recusado", leia a mensagem no gráfico: ela diz o motivo (conta diferente da cadastrada, conta real, etc.).',
+  '',
+  '=== ENGLISH ===',
+  'This monitor only READS your DEMO account '+cleanSetValue(account)+' and sends the result to Trade Room. It does NOT trade and never touches your orders.',
+  '',
+  'CHAMPIONSHIP RULES',
+  '- Registration lasts 1 month; the championship then runs for 2 consecutive months with a single ranking.',
+  '- DEMO account only, in US dollars (USD), standard account type, US$ 10,000 starting balance and 1:'+L+' leverage.',
+  '- Only XAUUSD counts toward the ranking.',
+  '- Minimum of '+D+' traded days in the season. With fewer, the account is disqualified.',
+  '- Any deposit or withdrawal on the demo account disqualifies it. Real accounts are never accepted: the monitor refuses them.',
+  '- The official ranking is by the percentage return of the season. The score (Result 40%, Consistency 30%, Discipline 30%) shows the quality of your trading.',
+  '',
+  'INSTALLATION (MetaTrader 5 on your computer, logged in to account '+cleanSetValue(account)+')',
+  '1. In MT5, open File > Open Data Folder > MQL5 > Experts.',
+  '2. Copy TokaiArena.ex5 into that folder and restart MT5 (or right-click Experts > Refresh).',
+  '3. In Tools > Options > Expert Advisors, tick "Allow WebRequest for listed URL" and add: '+url,
+  '4. Open an XAUUSD chart and drag TokaiArena onto it.',
+  '5. In the Inputs tab, click Load and choose the TokaiArena.set file from this package. If your broker names gold differently, adjust GoldSymbol.',
+  '6. Turn on the Algo Trading button at the top of MT5.',
+  '7. The chart corner should show "Connected" with the time of the last upload. Within seconds you will appear in Trade Room, Championship tab.',
+  '',
+  'IMPORTANT',
+  '- Keep MT5 open so your result shows live. If you close it, the ranking uses the last upload and updates when you reopen it.',
+  '- This package is yours only. Anyone with the .set file can send data in your name. Downloading a new package invalidates the previous one.',
+  '- If you see "Envio recusado" (upload refused), read the message on the chart: it gives the reason (different account, real account, etc.).',
   ''
  ].join('\r\n');
  return zip([{name:'TokaiArena.ex5',body:exe},{name:'TokaiArena.set',body:settings},{name:'LEIA-ME.txt',body:readme}]);
@@ -451,9 +480,9 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    // Campeonato (admin): precisa vir antes do roteador de /v1/admin/ do módulo de acesso.
    if(req.url==='/v1/admin/arena/accounts'&&req.method==='GET'){
     if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
-    const people=new Map((await db.auth.list()).map(u=>[u.id,u]));
+    const cur=seasonInfo(Math.floor(now()/1000)).id,people=new Map((await db.auth.list()).map(u=>[u.id,u]));
     const states=new Map((await db.arena.states()).map(x=>[x.user_id,x]));
-    return send(200,{accounts:(await db.arena.list()).map(r=>{const st=states.get(r.user_id),u=people.get(r.user_id);return {user_id:r.user_id,student:u?(u.display_name||u.username):'',nickname:r.nickname,account:r.account,server:r.server,status:r.status,created_at:Number(r.created_at),last_seen:st?.received??null,trade_mode:st?.trade_mode??null,currency:st?.currency??null,leverage:st?.leverage??null};})});
+    return send(200,{accounts:(await db.arena.list()).map(r=>{const st=states.get(r.user_id),u=people.get(r.user_id);return {user_id:r.user_id,student:u?(u.display_name||u.username):'',nickname:r.nickname,account:r.account,server:r.server,status:r.status,season:r.season,current:r.season===cur,created_at:Number(r.created_at),last_seen:st?.received??null,trade_mode:st?.trade_mode??null,currency:st?.currency??null,leverage:st?.leverage??null};})});
    }
    if(req.url==='/v1/admin/arena/decide'&&req.method==='POST'){
     if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
@@ -476,16 +505,18 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    const signalsPlan=isAdmin||roomOnly||['signals','signals_copy'].includes(user?.plan_code);
    if((req.url==='/v1/state'||req.url==='/v1/radar/state'||req.url.startsWith('/v1/push'))&&user&&!signalsPlan)return send(403,{error:'Seu plano não inclui o painel de sinais.'});
    // ===== Campeonato do mês (contas demo dos alunos) =====
+   const bi=(pt,en)=>({error:pt,error_en:en});
    if(arenaIngest){
     const reg=await db.arena.byUser(arenaUser);
-    if(!reg||reg.status!=='approved')return send(403,{error:'Cadastro do campeonato não aprovado.'});
+    if(!reg||reg.status!=='approved')return send(403,bi('Cadastro do campeonato não aprovado.','Championship registration not approved.'));
     const b=await readJson(req,2_000_000),fin=x=>typeof x==='number'&&Number.isFinite(x),idOk=x=>typeof x==='string'&&/^\d{1,20}$/.test(x);
-    if(!b||typeof b.account!=='string'||!fin(b.balance)||!fin(b.equity)||!fin(b.observed_at)||Math.abs(now()/1000-b.observed_at)>300||!Array.isArray(b.positions)||!Array.isArray(b.deals)||b.positions.length>200||b.deals.length>500)return send(400,{error:'Dados inválidos.'});
-    if(b.account!==reg.account)return send(409,{error:'Esta conta ('+String(b.account).slice(0,12)+') é diferente da cadastrada ('+reg.account+').'});
+    if(!b||typeof b.account!=='string'||!fin(b.balance)||!fin(b.equity)||!fin(b.observed_at)||Math.abs(now()/1000-b.observed_at)>300||!Array.isArray(b.positions)||!Array.isArray(b.deals)||b.positions.length>200||b.deals.length>500)return send(400,bi('Dados inválidos.','Invalid data.'));
+    if(reg.season!==seasonInfo(Math.floor(now()/1000)).id)return send(200,{ok:true,idle:true});
+    if(b.account!==reg.account)return send(409,bi('Esta conta ('+String(b.account).slice(0,12)+') é diferente da cadastrada ('+reg.account+').','This account ('+String(b.account).slice(0,12)+') is different from the registered one ('+reg.account+').'));
     const mode=Number(b.trade_mode),cur=typeof b.currency==='string'&&/^[A-Z]{3}$/.test(b.currency)?b.currency:'';
     const header={account:reg.account,server:typeof b.server==='string'?b.server.slice(0,60):'',currency:cur,leverage:Number(b.leverage)||0,trade_mode:Number.isInteger(mode)?mode:-1,balance:b.balance,equity:b.equity,observed_at:b.observed_at,broker_time:fin(b.broker_time)?b.broker_time:b.observed_at,ea:typeof b.ea==='string'?b.ea.slice(0,12):''};
     await db.auth.monitorSeen(monitorId,now());
-    if(header.trade_mode!==ARENA.mode){await db.arena.saveState(arenaUser,{...header,positions:[]},now());return send(403,{error:'Conta real não é permitida no campeonato. Use somente conta DEMO.'});}
+    if(header.trade_mode!==ARENA.mode){await db.arena.saveState(arenaUser,{...header,positions:[]},now());return send(403,bi('Conta real não é permitida no campeonato. Use somente conta DEMO.','Real accounts are not allowed in the championship. Use a DEMO account only.'));}
     for(const p of b.positions)if(!idOk(p.id)||!['BUY','SELL'].includes(p.side)||typeof p.symbol!=='string'||!['volume','price','sl','tp','profit'].every(k=>fin(p[k])))return send(400,{error:'Posição inválida.'});
     for(const d of b.deals)if(!idOk(d.id)||!idOk(d.position_id)||typeof d.type!=='string'||d.type.length>12||typeof d.symbol!=='string'||d.symbol.length>40||![0,1,2,3].includes(d.entry)||!['time','volume','price','profit','commission','swap','fee'].every(k=>fin(d[k])))return send(400,{error:'Execução inválida.'});
     await db.arena.saveDeals(arenaUser,b.deals.map(d=>({id:d.id,position_id:d.position_id,symbol:d.symbol,type:d.type,entry:d.entry,time:d.time,volume:d.volume,price:d.price,profit:d.profit,commission:d.commission,swap:d.swap,fee:d.fee})));
@@ -494,25 +525,41 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
     return send(200,{ok:true});
    }
    const arenaSlug=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30);
-   const arenaBoard=async(viewer,admin)=>{
-    const t=Math.floor(now()/1000),P=periodStarts(t);
-    const regs=await db.arena.list(),states=new Map((await db.arena.states()).map(x=>[x.user_id,x]));
-    const dealsBy=new Map();for(const d of await db.arena.dealsSince(P.month-86400)){if(!dealsBy.has(d.user_id))dealsBy.set(d.user_id,[]);dealsBy.get(d.user_id).push(d);}
+   const hashId=u=>createHash('sha256').update(u).digest('hex').slice(0,10);
+   // Calcula as linhas de uma temporada (janela [start,end)). Depois do fim, o resultado fica congelado.
+   const arenaRows=async(seasonId,win,t)=>{
+    const regs=(await db.arena.list()).filter(r=>r.season===seasonId),states=new Map((await db.arena.states()).map(x=>[x.user_id,x]));
+    const dealsBy=new Map();for(const d of await db.arena.dealsSince(win.start-86400)){if(!dealsBy.has(d.user_id))dealsBy.set(d.user_id,[]);dealsBy.get(d.user_id).push(d);}
     const stopsBy=new Map();for(const f of await db.arena.stopFlags())if(Number(f.sl_set)===1){if(!stopsBy.has(f.user_id))stopsBy.set(f.user_id,new Set());stopsBy.get(f.user_id).add(f.pos_id);}
     const firstBal=new Map((await db.arena.earliestBalance()).map(r=>[r.user_id,Number(r.t)]));
-    const live=regs.filter(r=>r.status==='approved'&&states.get(r.user_id));
-    const rows=live.map(r=>{
-     const m=computeStudent({state:states.get(r.user_id),deals:dealsBy.get(r.user_id)||[],stops:stopsBy.get(r.user_id),firstBalanceTime:firstBal.get(r.user_id),now:t});
-     return {user_id:r.user_id,id:createHash('sha256').update(r.user_id).digest('hex').slice(0,10),name:r.nickname,account:r.account,...m,eligible:eligible(m),issue:issueText(m)};
+    const rows=regs.filter(r=>r.status==='approved'&&states.get(r.user_id)).map(r=>{
+     const m=computeStudent({state:states.get(r.user_id),deals:dealsBy.get(r.user_id)||[],stops:stopsBy.get(r.user_id),firstBalanceTime:firstBal.get(r.user_id),now:t,win});
+     return {user_id:r.user_id,name:r.nickname,account:r.account,...m,eligible:eligible(m),issue:issueText(m)};
     });
     const ranked=rows.filter(x=>x.eligible).sort((a,b)=>b.pct-a.pct||b.score-a.score);
     ranked.forEach((x,i)=>{x.pos=i+1;});
+    return {regs,rows,ranked};
+   };
+   // Congela o resultado final de uma temporada encerrada (antes de alguém se recadastrar) e alimenta o Hall da Fama.
+   const arenaFreeze=async last=>{
+    if(!last)return null;
+    const had=await db.arena.season(last.id);if(had)return had;
+    const {rows,ranked}=await arenaRows(last.id,{start:last.start,end:last.end},last.end);
+    const body={id:last.id,start_label:last.start_label,end_label:last.end_label,rows:rows.map(x=>({...x,pos:x.pos??null})),top:ranked.slice(0,3).map(x=>({name:x.name,pct:x.pct,month:x.month}))};
+    await db.arena.saveSeason(last.id,body,now());return body;
+   };
+   const arenaBoard=async(viewer,admin)=>{
+    const t=Math.floor(now()/1000),S=seasonInfo(t);
+    let rows=[],ranked=[],regsAll=await db.arena.list(),final=false,seasonShown=S;
+    if(S.phase==='competition'){({rows,ranked}=await arenaRows(S.id,{start:S.start,end:S.end},t));}
+    else if(S.last){const snap=await arenaFreeze(S.last);if(snap){rows=snap.rows;ranked=rows.filter(x=>x.eligible).sort((a,b)=>a.pos-b.pos);final=true;seasonShown={...S.last};}}
     const valid=rows.filter(x=>!x.issue);
     const best=[...valid].sort((a,b)=>b.today-a.today)[0];
     const summary={participants:valid.length,operating:valid.filter(x=>x.open>0).length,day_result:Math.round(valid.reduce((s,x)=>s+x.today,0)*100)/100,best_day:best?{name:best.name,today:best.today,base:best.base}:null};
-    const shape=x=>{const o={id:x.id,name:x.name,month:x.month,today:x.today,base:x.base,capital:x.capital,pct:x.pct,ops:x.ops,days:x.days,pillars:x.pillars,score:x.score,leverage:x.leverage,pos:x.pos??null,me:x.user_id===viewer.id};if(admin||o.me){o.issue=x.issue;}if(admin){o.account=x.account;o.open=x.open;}return o;};
+    const shape=x=>{const o={id:hashId(x.user_id),name:x.name,month:x.month,today:x.today,base:x.base,capital:x.capital,pct:x.pct,ops:x.ops,days:x.days,pillars:x.pillars,score:x.score,leverage:x.leverage,pos:x.pos??null,me:x.user_id===viewer.id};if(admin||o.me){o.issue=x.issue;}if(admin){o.account=x.account;o.open=x.open;}return o;};
     const students=admin?[...ranked,...rows.filter(x=>!x.eligible)].map(shape):(()=>{const top=ranked.slice(0,10),mine=rows.find(x=>x.user_id===viewer.id);return (mine&&!top.includes(mine)?[...top,mine]:top).map(shape);})();
-    return {updated_at:now(),month:P.label,closes_at:P.next*1000,role:admin?'admin':'student',waiting:admin?regs.filter(r=>r.status==='pending').length:0,summary,students,config:{balance:ARENA.balance,leverage:ARENA.leverage}};
+    const hall=(await db.arena.seasons()).map(h=>({id:h.id,start_label:h.start_label,end_label:h.end_label,top:h.top}));
+    return {updated_at:now(),season:{phase:S.phase,id:S.id,start_label:seasonShown.start_label,end_label:seasonShown.end_label,starts_at:S.start*1000,ends_at:S.end*1000,registration_open:S.registration_open,final},closes_at:S.phase==='competition'?S.end*1000:null,role:admin?'admin':'student',waiting:admin?regsAll.filter(r=>r.season===S.id&&r.status==='pending').length:0,summary,students,hall,config:{balance:ARENA.balance,leverage:ARENA.leverage,min_days:ARENA.minDays}};
    };
    if(req.url==='/v1/arena/ranking'&&req.method==='GET'){
     if(!user)return send(401,{error:'Acesso não autorizado'});
@@ -520,28 +567,33 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    }
    if(req.url==='/v1/arena/me'&&req.method==='GET'){
     if(!user)return send(401,{error:'Acesso não autorizado'});
-    const reg=user.id?await db.arena.byUser(user.id):null,st=reg?await db.arena.state(user.id):null;
-    return send(200,{registration:reg?{nickname:reg.nickname,account:reg.account,server:reg.server,status:reg.status,last_seen:st?.received??null,connected:!!st&&now()-st.received<120_000,leverage:st?.leverage??null,currency:st?.currency??null,trade_mode:st?.trade_mode??null}:null,config:{balance:ARENA.balance,leverage:ARENA.leverage,min_ops:ARENA.minOps,min_days:ARENA.minDays}});
+    const S=seasonInfo(Math.floor(now()/1000)),reg=user.id?await db.arena.byUser(user.id):null,st=reg?await db.arena.state(user.id):null;
+    return send(200,{registration:reg?{nickname:reg.nickname,account:reg.account,server:reg.server,status:reg.status,season:reg.season,current:reg.season===S.id,last_seen:st?.received??null,connected:!!st&&now()-st.received<120_000,leverage:st?.leverage??null,currency:st?.currency??null,trade_mode:st?.trade_mode??null}:null,season:{phase:S.phase,id:S.id,start_label:S.start_label,end_label:S.end_label,starts_at:S.start*1000,ends_at:S.end*1000,registration_open:S.registration_open},config:{balance:ARENA.balance,leverage:ARENA.leverage,min_days:ARENA.minDays}});
    }
    if(req.url==='/v1/arena/register'&&req.method==='POST'){
-    if(!user?.id)return send(400,{error:'Entre com a conta de aluno para se cadastrar no campeonato.'});
+    if(!user?.id)return send(400,bi('Entre com a conta de aluno para se cadastrar no campeonato.','Sign in with a student account to register for the championship.'));
+    const S=seasonInfo(Math.floor(now()/1000));
+    if(!S.registration_open)return send(403,bi('As inscrições estão encerradas. O campeonato está em andamento; as próximas inscrições abrem no mês anterior à próxima temporada.','Registration is closed. The championship is under way; the next registration opens the month before the next season.'));
     const b=await readJson(req,2000),nick=typeof b.nickname==='string'?b.nickname.replace(/\s+/g,' ').trim():'',account=typeof b.account==='string'?b.account.trim():'',server=typeof b.server==='string'?b.server.trim().slice(0,60):'';
-    if(!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{2,19}$/u.test(nick))return send(400,{error:'Escolha um apelido de 3 a 20 letras ou números.'});
-    if(!/^[0-9]{3,12}$/.test(account))return send(400,{error:'Informe só os números da sua conta DEMO do MT5.'});
-    if(b.consent!==true)return send(400,{error:'Marque a autorização para aparecer no ranking com o apelido.'});
+    if(!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{2,19}$/u.test(nick))return send(400,bi('Escolha um apelido de 3 a 20 letras ou números.','Choose a nickname of 3 to 20 letters or numbers.'));
+    if(!/^[0-9]{3,12}$/.test(account))return send(400,bi('Informe só os números da sua conta DEMO do MT5.','Enter only the digits of your MT5 DEMO account number.'));
+    if(b.consent!==true)return send(400,bi('Marque a autorização para aparecer no ranking com o apelido.','Tick the consent to appear in the ranking with your nickname.'));
     const mine=await db.arena.byUser(user.id);
-    if(mine&&mine.status!=='pending')return send(409,{error:'Seu cadastro já foi analisado. Fale com o professor para alterar.'});
-    const other=await db.arena.byAccount(account);if(other&&other.user_id!==user.id)return send(409,{error:'Esta conta já está cadastrada por outro aluno.'});
-    if(await db.arena.nickTaken(nick,user.id))return send(409,{error:'Este apelido já está em uso. Escolha outro.'});
-    if(mine)await db.arena.update({user_id:user.id,nickname:nick,account,server});else await db.arena.register({user_id:user.id,nickname:nick,account,server,now:now()});
+    if(mine&&mine.season===S.id&&mine.status!=='pending')return send(409,bi('Seu cadastro já foi analisado. Fale com o professor para alterar.','Your registration has already been reviewed. Contact your teacher to change it.'));
+    const other=await db.arena.byAccount(account);if(other&&other.user_id!==user.id)return send(409,bi('Esta conta já está cadastrada por outro aluno.','This account is already registered by another student.'));
+    if(await db.arena.nickTaken(nick,user.id))return send(409,bi('Este apelido já está em uso. Escolha outro.','This nickname is already taken. Choose another one.'));
+    if(mine&&mine.season!==S.id){const old=seasonInfo(Math.floor(now()/1000)).last;if(old)await arenaFreeze(old);await db.arena.reregister({user_id:user.id,nickname:nick,account,server,season:S.id,now:now()});}
+    else if(mine)await db.arena.update({user_id:user.id,nickname:nick,account,server});
+    else await db.arena.register({user_id:user.id,nickname:nick,account,server,season:S.id,now:now()});
     return send(201,{ok:true});
    }
    if(req.url==='/v1/arena/package'&&req.method==='POST'){
     if(!user?.id)return send(400,{error:'Entre com a conta de aluno.'});
     const reg=await db.arena.byUser(user.id);
-    if(!reg)return send(404,{error:'Faça primeiro o cadastro no campeonato.'});
-    if(reg.status!=='approved')return send(403,{error:'O pacote é liberado depois que o professor aprovar o cadastro.'});
-    try{await access(arenaExecutable);}catch{return send(503,{error:'O monitor do campeonato ainda não está disponível no servidor.'});}
+    if(!reg)return send(404,bi('Faça primeiro o cadastro no campeonato.','Register for the championship first.'));
+    if(reg.season!==seasonInfo(Math.floor(now()/1000)).id)return send(403,bi('Faça o cadastro desta temporada para baixar o pacote.','Register for this season to download the package.'));
+    if(reg.status!=='approved')return send(403,bi('O pacote é liberado depois que o professor aprovar o cadastro.','The package is released after the teacher approves your registration.'));
+    try{await access(arenaExecutable);}catch{return send(503,bi('O monitor do campeonato ainda não está disponível no servidor.','The championship monitor is not available on the server yet.'));}
     const name=ARENA_PREFIX+user.id,key=randomBytes(32).toString('base64url');
     const created=await db.auth.monitorCreate({id:randomUUID(),name,hash:createHash('sha256').update(key).digest('hex'),now:now()});
     for(const old of await db.auth.monitorList())if(old.name===name&&!old.revoked_at&&old.id!==created.id)await db.auth.monitorRevoke(old.id,now());
