@@ -4,7 +4,7 @@
     header {
         Strict-Transport-Security "max-age=31536000"
         X-Content-Type-Options "nosniff"
-        X-Frame-Options "DENY"
+        X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
         -Server
@@ -16,9 +16,6 @@
         uri strip_prefix /api
         reverse_proxy api:8080
     }
-
-    # Campeonato do mês (página estática). Sem a barra final, o try_files cairia no app.
-    redir /campeonato /campeonato/ 308
 
     handle {
         header Cache-Control "no-cache"
