@@ -13,6 +13,7 @@ let inviteCode=new URLSearchParams(location.hash.slice(1)).get('convite')||'';
 let signupMode=new URLSearchParams(location.hash.slice(1)).get('cadastro')==='1';
 let roomMode=false,copyGuide=null,copyGuideMsg='';
 const isRoom=()=>roomMode||identity?.room===true;
+let wantCamp=/(^|[#&])(campeonato|pagina=campeonato)(&|$)/.test(location.hash);
 let ssoTicket=new URLSearchParams(location.hash.slice(1)).get('sso')||'';const bootSso=!!ssoTicket;
 if(ssoTicket){window.history.replaceState(null,'',location.pathname+location.search);}
 // Cadastro pelo portal da Tokai (10/12/2026): com o endereço configurado (config.js), não há cadastro aqui.
@@ -515,6 +516,7 @@ function bindChart(){
 function arrangeLandscapeChartControls(){if(!chartExpanded||!window.matchMedia('(min-width:651px) and (max-width:1180px) and (orientation:landscape)').matches)return;const toolbar=document.querySelector('.chart-expanded .chart-toolbar'),controls=document.querySelector('.chart-expanded .chart-controls'),status=toolbar?.querySelector('.chart-status');if(toolbar&&controls&&status)toolbar.insertBefore(controls,status);}
 let selectHold=false;
 function render(){
+ if(wantCamp&&identity){wantCamp=false;page='campeonato';loadArena();}
  if(!token||!identity||!data){login();return;}
  if(selectHold)return;
  updateNav();if(!nav.some(n=>n[0]===page))page=nav[0]?.[0]||'home';
