@@ -31,11 +31,11 @@ export function pushRepository(query){
  };
 }
 // Runs in the same transaction as the snapshot and deal insert. No replay of historic signals.
-export async function enqueueDeals(query,previous,s,newDeals,now){
+export async function enqueueDeals(query,previous,s,newDeals,now,tag='',label0=''){
  if(!previous||previous.push_synced!==true||s.deals.length>=500||s.observed_at-previous.observed_at>30||s.symbol!==previous.symbol||s.source!==previous.source)return;
  for(const d of newDeals){
   const label=['Entrada','Fechamento / saída parcial','Reversão','Fechamento por posição oposta'][d.entry];
-  const body=JSON.stringify({title:`${label} · ${s.symbol}`,body:`${d.side==='BUY'?'Compra':'Venda'} · ${d.volume} lote · ${d.price}`,tag:`deal-${d.id}`});
-  await query("INSERT INTO push_outbox(id,subscription_id,body,expires,next_at) SELECT $1 || ':' || s.id,s.id,$2,$3,$4 FROM push_subscriptions s LEFT JOIN signal_users u ON u.id=s.user_id WHERE s.user_id='admin' OR (u.status='active' AND u.version=s.user_version) ON CONFLICT(id) DO NOTHING",['deal-'+d.id,body,now+120000,now]);
+  const body=JSON.stringify({title:`${label0}${label} · ${s.symbol}`,body:`${d.side==='BUY'?'Compra':'Venda'} · ${d.volume} lote · ${d.price}`,tag:`${tag}deal-${d.id}`});
+  await query("INSERT INTO push_outbox(id,subscription_id,body,expires,next_at) SELECT $1 || ':' || s.id,s.id,$2,$3,$4 FROM push_subscriptions s LEFT JOIN signal_users u ON u.id=s.user_id WHERE s.user_id='admin' OR (u.status='active' AND u.version=s.user_version) ON CONFLICT(id) DO NOTHING",[tag+'deal-'+d.id,body,now+120000,now]);
  }
 }

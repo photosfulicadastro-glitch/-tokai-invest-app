@@ -447,7 +447,7 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    if(req.url==='/v1/radar/state'&&req.method==='GET'){
     const {row,deals}=await db.radar.read();
     const state=row?JSON.parse(row.body):null;
-    return send(200,{online:!!row&&now()-row.received<30_000&&now()-state.observed_at*1000<30_000,received_at:row?.received??null,state,deals,professor:await radarProfessor(),...(isAdmin?{team:await radarTeam()}:{})});
+    return send(200,{online:!!row&&now()-row.received<30_000&&now()-state.observed_at*1000<30_000,received_at:row?.received??null,state,deals:deals.map(({professor,...d})=>d),professor:await radarProfessor(),...(isAdmin?{team:await radarTeam()}:{})});
    }
    if(req.url==='/v1/state'&&req.method==='GET'){
     const {row,deals}=await db.read();
