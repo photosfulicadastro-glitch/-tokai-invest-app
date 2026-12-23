@@ -6,7 +6,8 @@ let nav=[];
 let feed='copy',radarProf=null,radarTeam=[],radarAccount='',radarServer='';
 const emptyData=()=>({online:false,received_at:null,state:null,deals:[]});
 let followCandles=true,chartScrollLeft=0,lastCandleStale=false,chartZoom=1,chartYScale=1,chartYPan=0,chartExpanded=false,chartBoxW=0,chartBoxH=0,bbOn3=true,bbOn4=true;const BB_PERIOD=20;
-const readerNav=[['home','⌂','Visão geral'],['market','▥','Mercado'],['trades','▤','Operações'],['history','◷','Histórico']];
+const ico3d=(id,c='')=>`<svg class="icon icon-3d ${c}" aria-hidden="true" viewBox="0 0 32 32"><use href="#${id}"/></svg>`;
+const readerNav=[['home','t3-home','Visão geral'],['market','t3-candles','Mercado'],['trades','t3-list','Operações'],['history','t3-clock','Histórico']];
 let identity=null,authMode='reader',authBusy=false,adminUsers=[],adminMessage='',inviteResult=null,accessView='invite',copyData=null,copyMessage='';
 let inviteCode=new URLSearchParams(location.hash.slice(1)).get('convite')||'';
 let signupMode=new URLSearchParams(location.hash.slice(1)).get('cadastro')==='1';
@@ -20,7 +21,8 @@ if(portalSignup&&signupMode&&!inviteCode){location.replace(portalSignup);}
 if(portalSignup)signupMode=false;
 if(inviteCode){signupMode=false;window.history.replaceState(null,'',location.pathname+location.search);}
 try{token=sessionStorage.getItem('tokai.session')||'';}catch{}
-function updateNav(){if(identity?.role==='admin'){nav=[...readerNav,['users','♙','Acessos'],['campeonato','♛','Campeonato (demo)'],isRoom()?['copyguide','◉','Copy Monaxa']:['copy','◉','Copy Trading'],['connect','⇄','Conexão MT5']];return;}if(isRoom()){nav=[...readerNav,['copyguide','◉','Copy Monaxa']];return;}const plan=identity?.plan_code||'signals';nav=[...(plan==='copy'?[]:readerNav),...(['copy','signals_copy'].includes(plan)?[['copy','◉','Copy Trading']]:[])];}
+const campNav=['campeonato','crown','Campeonato'];
+function updateNav(){if(identity?.role==='admin'){nav=[...readerNav,['users','users','Acessos'],campNav,isRoom()?['copyguide','t3-copy','Copy Monaxa']:['copy','t3-copy','Copy Trading'],['connect','t3-link','Conexão MT5']];return;}if(isRoom()){nav=[...readerNav,campNav,['copyguide','t3-copy','Copy Monaxa']];return;}const plan=identity?.plan_code||'signals';nav=[...(plan==='copy'?[]:readerNav),campNav,...(['copy','signals_copy'].includes(plan)?[['copy','t3-copy','Copy Trading']]:[])];}
 updateNav();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const planName=p=>p==='room'?'Trade Room':p==='copy'?'Copy':p==='signals_copy'?'Sinais + Copy':'Sinais';
@@ -30,7 +32,8 @@ const membershipControls=u=>{const plan=['copy','signals_copy'].includes(u.plan_
 const LOC=()=>globalThis.tokaiLang==='en'?'en-US':'pt-BR';
 const num=v=>Number(v).toLocaleString(LOC(),{maximumFractionDigits:5});
 const side=s=>s==='BUY'?'COMPRA':'VENDA';
-const metric=(t,v,s)=>`<section class="card"><h3>${t}</h3><div class="metric">${v}</div><div class="sub">${s}</div></section>`;
+const metricIco={'CONEXÃO MT5':['pulse'],'CONEXÃO':['pulse'],'STATUS':['pulse'],'XAUUSD (OURO)':['gold','k-gold'],'BID / ASK':['gold','k-gold'],'OPERAÇÕES ABERTAS':['t3-list'],'RESULTADO FLUTUANTE':['chart'],'CONTA MT5':['users'],'LIMITE DIÁRIO':['crown','k-gold'],'PERÍODO':['t3-clock']};
+const metric=(t,v,s)=>{const m=metricIco[t];return `<section class="card"><h3${m?` class="k-label ${m[1]||''}"`:''}>${m?ico3d(m[0]):''}${t}</h3><div class="metric">${v}</div><div class="sub">${s}</div></section>`;};
 const empty=t=>`<div class="empty">${t}</div>`;
 async function api(path,body,access=token){
  const configured=/(^|\.)tokaiinvest\.jp$/.test(location.hostname)?'/api':(window.TOKAI_API_URL||'/api');
@@ -71,6 +74,54 @@ async function downloadMonitorPackage(name,account){
   req.ontimeout=()=>reject(Error('A geração do pacote demorou para responder. Tente novamente.'));
   req.send(JSON.stringify({name,account}));
  });
+}
+const intBR=v=>new Intl.NumberFormat('pt-BR').format(Number(v)||0);
+let arena={me:null,accounts:[],loaded:false,msg:''};
+window.__tokaiArenaToken=()=>token;
+async function loadArena(){
+ try{arena.msg='';arena.me=await api('/v1/arena/me');if(identity?.role==='admin')arena.accounts=(await api('/v1/admin/arena/accounts')).accounts;}
+ catch(e){arena.msg=e.message;}
+ arena.loaded=true;if(page==='campeonato')render();
+}
+async function downloadArenaPackage(){
+ const configured=/(^|\.)tokaiinvest\.jp$/.test(location.hostname)?'/api':(window.TOKAI_API_URL||'/api');
+ const base=new URL(configured,window.location.origin);
+ if(base.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(base.hostname))throw Error('Servidor precisa usar HTTPS.');
+ const url=base.href.replace(/\/$/,'')+'/v1/arena/package';
+ await new Promise((resolve,reject)=>{
+  const req=new XMLHttpRequest();req.open('POST',url,true);req.responseType='blob';req.timeout=30000;req.setRequestHeader('Content-Type','application/json');req.setRequestHeader('Authorization','Bearer '+token);
+  req.onload=async()=>{if(req.status>=200&&req.status<300){const disposition=req.getResponseHeader('Content-Disposition')||'',match=/filename="?([^";]+)"?/i.exec(disposition),file=match?.[1]||'tokai-campeonato.zip',href=URL.createObjectURL(req.response),link=document.createElement('a');link.href=href;link.download=file;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);resolve();return;}let message='Não foi possível gerar o seu pacote.';try{message=JSON.parse(await req.response.text()).error||message;}catch{}reject(Error(message));};
+  req.onerror=()=>reject(Error('Não foi possível conectar ao servidor.'));
+  req.ontimeout=()=>reject(Error('A geração do pacote demorou para responder. Tente novamente.'));
+  req.send('{}');
+ });
+}
+const arenaWhen=ms=>ms?new Date(Number(ms)).toLocaleString('pt-BR',{timeZone:'Asia/Tokyo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' JST':'—';
+const arenaStatus={pending:['Em análise','gold'],approved:['Aprovado','green'],blocked:['Bloqueado','red']};
+function arenaProblems(m,cfg){const out=[];if(m.trade_mode!==null&&m.trade_mode!==0)out.push('Conta REAL detectada. O campeonato aceita somente conta DEMO.');if(m.currency&&m.currency!=='USD')out.push('A moeda da conta é '+m.currency+'. O padrão é USD.');if(m.leverage&&cfg.leverage&&m.leverage!==cfg.leverage)out.push('Alavancagem 1:'+m.leverage+'. O padrão é 1:'+cfg.leverage+'.');return out;}
+function campeonatoPage(){
+ const adm=identity?.role==='admin',me=arena.me?.registration,cfg=arena.me?.config||{leverage:2000,balance:10000,min_ops:10,min_days:8};
+ const big='font-size:17px;line-height:1.6;color:#f5f7fb';
+ const rules=`<ul style="${big};margin:8px 0 0 18px;padding:0"><li>Conta <b>DEMO</b> em <b>dólar (USD)</b>, tipo de conta padrão, saldo inicial <b>US$ ${intBR(cfg.balance)}</b> e alavancagem <b>1:${intBR(cfg.leverage)}</b>.</li><li>Só o ativo <b>XAUUSD</b> conta para o ranking.</li><li>Mínimo de <b>${cfg.min_ops} operações</b> e <b>${cfg.min_days} dias operados</b> no mês.</li><li>Depósito ou saque na conta demo desclassifica. Conta real nunca é aceita.</li><li>O ranking é pelo <b>retorno percentual do mês</b>.</li></ul>`;
+ let top='';
+ if(arena.msg)top+=`<p role="alert" style="${big};color:#ffb3bd">${esc(arena.msg)}</p>`;
+ if(!arena.loaded)top+=card('Campeonato do mês',`<p style="${big}">Carregando…</p>`);
+ else if(adm){
+  const rows=arena.accounts.map(a=>{const st=arenaStatus[a.status]||[a.status,''],prob=arenaProblems({trade_mode:a.trade_mode,currency:a.currency,leverage:a.leverage},cfg);
+   return `<tr><td><b>${esc(a.nickname)}</b></td><td>${esc(a.student||'')}</td><td>${esc(a.account)}<br><small>${esc(a.server||'')}</small></td><td><span class="pill ${st[1]}">${st[0]}</span></td><td>${arenaWhen(a.last_seen)}</td><td>${prob.length?'<span style="color:#ffb3bd">'+prob.map(esc).join('<br>')+'</span>':(a.last_seen?'Demo · '+esc(a.currency||'')+' · 1:'+intBR(a.leverage):'—')}</td><td style="white-space:nowrap">${['approved','blocked','pending'].filter(x=>x!==a.status).map(x=>`<button class="btn" data-arena-decide="${esc(a.user_id)}|${x}" style="margin:2px">${{approved:'Aprovar',blocked:'Bloquear',pending:'Voltar p/ análise'}[x]}</button>`).join('')}</td></tr>`;}).join('');
+  top+=card('Cadastros do campeonato',(arena.accounts.length?`<div class="tablewrap"><table class="table"><thead><tr><th>APELIDO</th><th>ALUNO</th><th>CONTA MT5</th><th>STATUS</th><th>ÚLTIMO ENVIO</th><th>CONTA</th><th>AÇÃO</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p style="${big}">Nenhum aluno se cadastrou ainda.</p>`)+`<p class="sub" style="font-size:15px;margin-top:10px">O aluno só baixa o pacote depois de aprovado. Para testar como aluno, entre com um acesso de aluno.</p>`);
+ }else if(!me){
+  top+=card('Participe do campeonato do mês',`<p style="${big}">Cadastre a sua conta <b>DEMO</b> para aparecer no ranking.</p>${rules}<form id="arena-form" style="margin-top:14px;display:grid;gap:12px;max-width:520px"><div class="field"><label for="arena-nick" style="font-size:15px">Apelido no ranking (3 a 20 caracteres)</label><input id="arena-nick" maxlength="20" required autocomplete="off" style="font-size:18px"></div><div class="field"><label for="arena-account" style="font-size:15px">Número da conta DEMO do MT5</label><input id="arena-account" inputmode="numeric" pattern="[0-9]{3,12}" required autocomplete="off" style="font-size:18px"></div><div class="field"><label for="arena-server" style="font-size:15px">Servidor da conta (opcional)</label><input id="arena-server" maxlength="60" placeholder="Exness-MT5Trial3" style="font-size:18px"></div><label style="${big};display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="arena-consent" required style="width:22px;height:22px;margin-top:4px"> Autorizo aparecer no ranking com este apelido e que os professores vejam o resultado da minha conta demo.</label><button class="btn goldbtn" type="submit" style="font-size:18px;padding:14px">Enviar cadastro</button></form>`);
+ }else if(me.status==='pending'){
+  top+=card('Cadastro em análise',`<p style="${big}">Recebemos o seu cadastro. Assim que o professor aprovar, o botão para baixar o pacote aparece aqui.</p><p style="${big}">Apelido: <b>${esc(me.nickname)}</b> · Conta: <b>${esc(me.account)}</b></p>`);
+ }else if(me.status==='blocked'){
+  top+=card('Cadastro bloqueado',`<p style="${big};color:#ffb3bd">O seu cadastro no campeonato foi bloqueado. Fale com o professor.</p>`);
+ }else{
+  const prob=arenaProblems(me,cfg),conn=me.connected;
+  top+=card('Seu campeonato',`<p style="${big}">Apelido: <b>${esc(me.nickname)}</b> · Conta DEMO: <b>${esc(me.account)}</b> <span class="pill ${conn?'green':'gold'}" style="font-size:14px">${conn?'MONITOR CONECTADO':me.last_seen?'SEM ENVIO RECENTE':'AGUARDANDO O 1º ENVIO'}</span></p>${prob.map(x=>`<p role="alert" style="${big};color:#ffb3bd">⚠ ${esc(x)}</p>`).join('')}${me.last_seen?`<p class="sub" style="font-size:15px">Último envio: ${arenaWhen(me.last_seen)}</p>`:''}<button class="btn goldbtn" id="arena-download" style="font-size:18px;padding:14px;margin:6px 0">Baixar o pacote do campeonato</button><p class="sub" style="font-size:15px">Baixar um novo pacote invalida o anterior. Não compartilhe o arquivo.</p><details open style="margin-top:10px"><summary style="${big};cursor:pointer"><b>Como instalar</b></summary><ol style="${big};margin:8px 0 0 20px;padding:0"><li>Abra o MetaTrader 5 <b>logado na sua conta demo ${esc(me.account)}</b>.</li><li>Arquivo &gt; Abrir Pasta de Dados &gt; MQL5 &gt; Experts. Copie o <b>TokaiArena.ex5</b> do pacote para essa pasta e reinicie o MT5.</li><li>Ferramentas &gt; Opções &gt; Expert Advisors: marque <b>Permitir WebRequest</b> e adicione <b>${esc(location.origin)}</b></li><li>Abra um gráfico <b>XAUUSD</b> e arraste o <b>TokaiArena</b> para ele. Na aba Inputs, clique em <b>Carregar</b> e escolha o <b>TokaiArena.set</b>.</li><li>Ative o botão <b>Algo Trading</b>. No canto do gráfico deve aparecer <b>Conectado</b>.</li></ol><p style="${big};margin-top:8px">O arquivo LEIA-ME.txt do pacote traz o passo a passo completo e as regras.</p></details>`);
+ }
+ const frame=`<iframe class="camp-frame" title="Placar do campeonato" src="campeonato.html?live=1"></iframe>`;
+ return `<div class="camp-hero"><div class="emblem-plaque"><img src="brand/campeonato-emblema.jpg" alt="Campeonato do Mês · Trade Room"></div><div class="pagehead" style="margin:0"><div class="eyebrow">TRADE ROOM</div><h1>Campeonato do mês</h1><div class="sub" style="font-size:15px">Os 10 melhores do mês, ao vivo, em conta demo.</div></div></div>`+top+frame;
 }
 async function downloadStudentCopyInstaller(){
  const configured=/(^|\.)tokaiinvest\.jp$/.test(location.hostname)?'/api':(window.TOKAI_API_URL||'/api');
@@ -408,7 +459,7 @@ function bodyForPage(online){
  const last=data?.received_at?new Date(data.received_at).toLocaleString(LOC(),{timeZone:'Asia/Tokyo'})+' (Japão)':'aguardando';
  if(page==='home')return feedTabs()+`<div class="home-heading">${heading('Visão geral',feed==='radar'?'Radar Trader · conta educativa · XAUUSD.':'Acompanhe o robô e as operações do XAUUSD.')}</div>`+`<div class="grid g4 home-summary">${metric('CONEXÃO MT5',online?'● Conectado':'● Offline','Estado do monitor; não confirma atividade do robô')}${metric('XAUUSD (OURO)',s?num(s.bid):'—',s?'Último bid recebido':waiting)}${metric('OPERAÇÕES ABERTAS',s?s.positions.length:'—','Última sincronização')}${metric('RESULTADO FLUTUANTE',s?num(s.positions.reduce((a,p)=>a+p.profit,0))+' '+currency:'—','Posições abertas; não é o resultado do dia')}</div><div class="home-daily">${dailyResult()}</div><div class="grid g2 home-chart-and-executions">${chart()}${card('Últimas execuções',data?.deals?.length?tradeHistory():pending,'last-executions-card')}</div><div class="home-open-positions">${card('Posições abertas',positions())}</div>`;
  if(page==='market')return feedTabs()+(feed==='radar'?heading('Radar Trader','Conta educativa · XAUUSD')+radarBanner():heading('Mirror Trader','Candles e operações marcadas · XAUUSD')+mirrorBanner())+`<div class="grid g3" style="margin-bottom:14px">${metric('BID / ASK',s?num(s.bid)+' / '+num(s.ask):'—','Última cotação recebida')}${metric('CONEXÃO',online?'Conectado':'Offline',status)}${metric('PERÍODO',tf,'Candles da mesma conta MT5')}</div>`+`<div class="market-split${feed==='radar'?'':' solo'}">${chart()}${feed==='radar'?`<div id="px-wrap"${chartExpanded?' style="display:none"':''}>${pxInner()}</div>`:''}</div>`+`<div class="grid g2" style="margin-top:14px">${card('Histórico relacionado','<div class="px-hist">'+(data?.deals?.length?tradeHistory():pending)+'</div>')}${card('Como ler os marcadores','<div class="row">Entrada de compra <span class="pill green">COMPRA</span></div><div class="row">Entrada de venda <span class="pill red">VENDA</span></div><div class="row">Saída da operação <span class="pill gold">SAÍDA</span></div><p class="sub">Marcadores indicam execuções recebidas dentro do período visível. Saídas parciais e reversões são identificadas nos detalhes.</p>')}</div>`;
- if(page==='campeonato')return `<div class="pagehead"><div class="eyebrow">TRADE ROOM</div><h1>Campeonato do mês</h1><div class="sub">Demonstração com dados fictícios. Ainda não está ligado às contas dos alunos.</div></div><iframe title="Campeonato do mês" src="campeonato.html" style="display:block;width:100%;height:calc(100vh - 190px);min-height:640px;border:1px solid #223348;border-radius:12px;background:#05091a"></iframe>`;
+ if(page==='campeonato')return campeonatoPage();
  if(page==='trades')return heading('Operações','Posições abertas na última sincronização.')+card('Posições da conta principal',positions());
  if(page==='history')return heading('Histórico de operações','Entradas, saídas e resultados recebidos do MT5.')+card('Histórico',tradeHistory());
  if(page==='copyguide')return copyGuidePage();
@@ -458,11 +509,14 @@ function render(){
  const message=error?esc(error):online?'Dados recebidos do MT5.':data.received_at?'Sem conexão recente. Exibindo o último recebimento.':waiting+'. Nenhuma operação recebida ainda.';
   document.body?.classList?.toggle('chart-fullscreen',chartExpanded);
  const keepScroll=[...document.querySelectorAll('.execution-scroll')].map(e=>e.scrollTop),keepY=window.scrollY;
- root.innerHTML=`<div class="app"><aside class="side"><div class="brand"><img class="brand-logo" src="icons/icon-192.png" alt="TRADE ROOM"><div><b>TRADE <em>ROOM</em></b><small>TOKAI INVEST</small></div></div><div class="navlabel">PAINEL</div><nav class="nav">${nav.map(([id,icon,t])=>`<button data-page="${id}" class="${page===id?'active':''}">${icon} &nbsp; ${t}</button>`).join('')}</nav><div class="side-note"><b>● ${online?'MT5 conectado':'Aguardando MT5'}</b><br>Sinais disponíveis para consulta.<br>Ative os alertas neste aparelho.</div><button class="btn" id="logout">Sair</button></aside><main class="main"><header class="top"><img class="top-brand" src="icons/icon-192.png" alt="TOKAI INVEST"><strong>${nav.find(n=>n[0]===page)[2]}</strong><div class="tools"><span class="badge">SINAIS</span><button id="refresh">Atualizar</button><button id="header-logout">Sair</button></div></header><div class="content"><div class="alert" role="status">${message}</div>${window.tokaiPush?.html()||''}${bodyForPage(online)}</div></main></div><nav class="bottomnav">${nav.filter(n=>n[0]!=='connect').map(n=>{const id=n[0];return `<button data-page="${id}" class="${page===id?'active':''}"><span>${n[1]}</span>${n[2]}</button>`;}).join('')}</nav>`;
+ root.innerHTML=`<div class="app"><aside class="side"><div class="brand"><img class="brand-logo" src="icons/icon-192.png" alt="TRADE ROOM"><div><b>TRADE <em>ROOM</em></b><small>TOKAI INVEST</small></div></div><div class="navlabel">PAINEL</div><nav class="nav">${nav.map(([id,icon,t])=>`<button data-page="${id}" class="${page===id?'active':''}">${ico3d(icon)}<span>${t}</span></button>`).join('')}</nav><div class="side-note"><b>● ${online?'MT5 conectado':'Aguardando MT5'}</b><br>Sinais disponíveis para consulta.<br>Ative os alertas neste aparelho.</div><button class="btn" id="logout">Sair</button></aside><main class="main"><header class="top"><img class="top-brand" src="icons/icon-192.png" alt="TOKAI INVEST"><strong>${nav.find(n=>n[0]===page)[2]}</strong><div class="tools"><span class="badge">SINAIS</span><button id="refresh">Atualizar</button><button id="header-logout">Sair</button></div></header><div class="content"><div class="alert" role="status">${message}</div>${window.tokaiPush?.html()||''}${bodyForPage(online)}</div></main></div><nav class="bottomnav">${nav.filter(n=>n[0]!=='connect').map(n=>{const id=n[0];return `<button data-page="${id}" class="${page===id?'active':''}"><span>${ico3d(n[1])}</span>${n[2]}</button>`;}).join('')}</nav>`;
  arrangeLandscapeChartControls();
  document.querySelectorAll('.execution-scroll').forEach((e,i)=>{if(keepScroll[i])e.scrollTop=keepScroll[i];});if(keepY&&Math.abs(window.scrollY-keepY)>2)window.scrollTo(0,keepY);
- document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;if(page!=='market'&&page!=='home'&&feed!=='copy'){feed='copy';data=emptyData();px={mark:null,point:null,action:null};pxSig='';pxLast=null;}render();window.scrollTo(0,0);if(page==='users')loadUsers();if(page==='copy')loadCopy();if(page==='copyguide')loadCopyGuide();});
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;if(page!=='market'&&page!=='home'&&feed!=='copy'){feed='copy';data=emptyData();px={mark:null,point:null,action:null};pxSig='';pxLast=null;}render();window.scrollTo(0,0);if(page==='users')loadUsers();if(page==='campeonato')loadArena();if(page==='copy')loadCopy();if(page==='copyguide')loadCopyGuide();});
  document.getElementById('copy-retry')?.addEventListener('click',loadCopy);
+  document.getElementById('arena-form')?.addEventListener('submit',async e=>{e.preventDefault();const btn=e.submitter;if(btn)btn.disabled=true;try{await api('/v1/arena/register',{nickname:document.getElementById('arena-nick').value,account:document.getElementById('arena-account').value,server:document.getElementById('arena-server').value,consent:document.getElementById('arena-consent').checked});await loadArena();}catch(err){arena.msg=err.message;render();}});
+ document.getElementById('arena-download')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;try{await downloadArenaPackage();arena.msg='';}catch(err){arena.msg=err.message;}b.disabled=false;if(arena.msg)render();});
+ document.querySelectorAll('[data-arena-decide]').forEach(b=>b.onclick=async()=>{const [id,status]=b.dataset.arenaDecide.split('|');b.disabled=true;try{await api('/v1/admin/arena/decide',{user_id:id,status});await loadArena();}catch(err){arena.msg=err.message;render();}});
  document.getElementById('copy-student-terms')?.addEventListener('submit',async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;try{await api('/v1/copy/terms',{terms_accepted:document.getElementById('copy-terms-accepted')?.checked===true,terms_version:'signals-copy-risk-v2'});await loadCopy();copyMessage='Termo de risco aceito.';render();}catch(x){copyMessage=x.message;render();}});
  document.getElementById('copy-student-installer')?.addEventListener('click',async e=>{const button=e.currentTarget;if(button.dataset.reissue==='1'&&!window.confirm('Gerar um novo pacote e invalidar o pacote anterior (a licença antiga deixa de funcionar)?'))return;button.disabled=true;try{await downloadStudentCopyInstaller();await loadCopy();copyMessage='Instalador individual baixado. Guarde o pacote e instale somente na conta vinculada.';render();}catch(x){copyMessage=x.message;render();}});
 
