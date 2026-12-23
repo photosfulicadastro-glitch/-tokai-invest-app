@@ -4,6 +4,7 @@ import {createAuth,HttpError,readJson,TERMS_VERSION} from './auth.mjs';
 import {createIntegration} from './integration.mjs';
 import {parseLiveSource,embedUrl} from './live-source.mjs';
 import {sqliteStore,postgresStore} from './storage.mjs';
+import {ARENA,computeStudent,eligible,issueText,periodStarts} from './arena.mjs';
 import {createHash,timingSafeEqual,randomBytes,randomUUID} from 'node:crypto';
 import {readFile,access} from 'node:fs/promises';
 const hash=s=>createHash('sha256').update(s).digest();
@@ -16,6 +17,8 @@ const cleanSetValue=value=>String(value??'').replace(/[\r\n]/g,'').trim();
 const MASTER_LABEL='CONTA MÃE';
 const RADAR_LABEL='RADAR TRADER';
 const isRadarName=n=>typeof n==='string'&&(n===RADAR_LABEL||n.startsWith(RADAR_LABEL+' · '));
+const ARENA_PREFIX='CAMPEONATO · ';
+const isArenaName=n=>typeof n==='string'&&n.startsWith(ARENA_PREFIX);
 const zipName=name=>'tokai-monitor-'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'.zip';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function monitorZip({key,name,account,origin,server=''}){
@@ -53,6 +56,49 @@ async function monitorZip({key,name,account,origin,server=''}){
   ''
  ].join('\r\n');
  return zip([{name:'TokaiMonitor.ex5',body:executable},{name:'TokaiMonitor.set',body:settings},{name:'LEIA-ME.txt',body:readme}]);
+}
+// Pacote individual do aluno no campeonato: monitor somente leitura da conta DEMO.
+async function arenaZip({key,account,nickname,origin,executable}){
+ const exe=await readFile(executable);
+ const url=cleanSetValue(origin).replace(/\/$/,'');
+ const settings=[
+  '; TOKAI CAMPEONATO — configuração individual de '+cleanSetValue(nickname)+'. Não compartilhe este arquivo.',
+  'ApiUrl='+url+'/api',
+  'IngestToken='+cleanSetValue(key),
+  'ExpectedAccount='+cleanSetValue(account),
+  'GoldSymbol=XAUUSD',
+  'HistoryDays=90',
+  'SendSeconds=5',
+  ''
+ ].join('\r\n');
+ const readme=[
+  'TOKAI CAMPEONATO DO MÊS — INSTALAÇÃO (aluno: '+cleanSetValue(nickname)+')',
+  '',
+  'Este monitor apenas LÊ a sua conta DEMO '+cleanSetValue(account)+' e envia o resultado ao Trade Room. Ele NÃO opera e não mexe nas suas ordens.',
+  '',
+  'REGRAS DO CAMPEONATO',
+  '- Somente conta DEMO, em dólar (USD), tipo de conta padrão, saldo inicial US$ 10.000 e alavancagem 1:'+ARENA.leverage+'.',
+  '- Somente o ativo XAUUSD conta para o ranking.',
+  '- Mínimo de '+ARENA.minOps+' operações e '+ARENA.minDays+' dias operados no mês.',
+  '- Depósito ou saque na conta demo desclassifica. Conta real nunca é aceita: o monitor recusa.',
+  '- O ranking oficial é pelo retorno percentual do mês. A nota (Resultado 40%, Consistência 30%, Disciplina 30%) mostra a qualidade do seu trade.',
+  '',
+  'INSTALAÇÃO (MetaTrader 5 no computador, logado na conta '+cleanSetValue(account)+')',
+  '1. No MT5, abra Arquivo > Abrir Pasta de Dados > MQL5 > Experts.',
+  '2. Copie TokaiArena.ex5 para essa pasta e reinicie o MT5 (ou clique com o botão direito em Experts > Atualizar).',
+  '3. Em Ferramentas > Opções > Expert Advisors, marque "Permitir WebRequest para as URLs listadas" e adicione: '+url,
+  '4. Abra um gráfico XAUUSD e arraste TokaiArena para ele.',
+  '5. Na aba Inputs, clique em Carregar e escolha o arquivo TokaiArena.set deste pacote. Se o ouro tiver outro nome na sua corretora, ajuste GoldSymbol.',
+  '6. Ative o botão Algo Trading no topo do MT5.',
+  '7. No canto do gráfico deve aparecer "Conectado" com o horário do último envio. Em poucos segundos você aparece no Trade Room, aba Campeonato.',
+  '',
+  'IMPORTANTE',
+  '- Deixe o MT5 aberto para o seu resultado aparecer ao vivo. Se fechar, o ranking usa o último envio e atualiza quando você abrir de novo.',
+  '- Este pacote é só seu. Quem tiver o arquivo .set consegue enviar dados em seu nome. Baixar um novo pacote invalida o anterior.',
+  '- Se aparecer "Envio recusado", leia a mensagem no gráfico: ela diz o motivo (conta diferente da cadastrada, conta real, etc.).',
+  ''
+ ].join('\r\n');
+ return zip([{name:'TokaiArena.ex5',body:exe},{name:'TokaiArena.set',body:settings},{name:'LEIA-ME.txt',body:readme}]);
 }
 async function installerZip({license,agent,origin}){
  const apiUrl=cleanSetValue(origin).replace(/\/$/,'')+'/api';
@@ -97,7 +143,7 @@ async function installerZip({license,agent,origin}){
 const allowed=(supplied,expected)=>typeof expected==='string'&&expected.length>=32&&timingSafeEqual(hash(supplied),hash(expected));
 const copyServiceActive=(entry,time)=>entry?.user_status==='active'&&entry?.membership_status==='active'&&(!entry.membership_access_until||Number(entry.membership_access_until)>=time);
 const copyAccessUntil=value=>{if(value===null||value==='')return null;if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return undefined;const time=Date.parse(value+'T14:59:59.999Z');return Number.isSafeInteger(time)&&time>0?time:undefined;};
-export function createApi({dbPath='tokai.sqlite',storage,ingestToken,viewerToken,source='principal',masterAccount='',radarAccount='',radarServer='',teamNames=[],origin='https://photosfulicadastro-glitch.github.io',now=()=>Date.now(),integration=null,portalSignupUrl=process.env.PORTAL_SIGNUP_URL||'',copyAutoRelease=process.env.COPY_AUTO_RELEASE==='1',copyEngine=process.env.COPY_ENGINE!=='0'}={}) {
+export function createApi({arenaExecutable=new URL('../mt5/TokaiArena.ex5',import.meta.url),dbPath='tokai.sqlite',storage,ingestToken,viewerToken,source='principal',masterAccount='',radarAccount='',radarServer='',teamNames=[],origin='https://photosfulicadastro-glitch.github.io',now=()=>Date.now(),integration=null,portalSignupUrl=process.env.PORTAL_SIGNUP_URL||'',copyAutoRelease=process.env.COPY_AUTO_RELEASE==='1',copyEngine=process.env.COPY_ENGINE!=='0'}={}) {
  const roomOnly=!copyEngine;
  if(!ingestToken||!viewerToken||ingestToken.length<32||viewerToken.length<32||ingestToken===viewerToken)throw Error('Configure duas chaves diferentes, com pelo menos 32 caracteres');
  const db=storage||sqliteStore(dbPath);
@@ -170,7 +216,8 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
    return html(405,'Método não permitido','');
   }
   const token=(req.headers.authorization||'').replace(/^Bearer /,'');
-  const ingestion=(req.url==='/v1/snapshot'||req.url==='/v1/panel-hint')&&req.method==='POST';
+  const arenaIngest=req.url==='/v1/arena/snapshot'&&req.method==='POST';
+  const ingestion=(req.url==='/v1/snapshot'||req.url==='/v1/panel-hint'||req.url==='/v1/arena/snapshot')&&req.method==='POST';
   try{
    const user=allowed(token,viewerToken)?(roomOnly?{role:'admin',name:'Administrador',room:true}:{role:'admin',name:'Administrador'}):!ingestion?await auth.resolve(token):null;
    const isAdmin=user?.role==='admin';
@@ -401,15 +448,105 @@ const radarTeam=async()=>{try{const v=JSON.parse(await db.auth.settingGet('radar
     const settings=await db.copy.settings();
     return send(200,{ok:true,execution_mode:settings.execution_mode,max_daily_loss_percent:Math.min(Number(entry.daily_loss_percent),Number(settings.max_daily_loss_percent)),symbol:'XAUUSD'});
    }
+   // Campeonato (admin): precisa vir antes do roteador de /v1/admin/ do módulo de acesso.
+   if(req.url==='/v1/admin/arena/accounts'&&req.method==='GET'){
+    if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
+    const people=new Map((await db.auth.list()).map(u=>[u.id,u]));
+    const states=new Map((await db.arena.states()).map(x=>[x.user_id,x]));
+    return send(200,{accounts:(await db.arena.list()).map(r=>{const st=states.get(r.user_id),u=people.get(r.user_id);return {user_id:r.user_id,student:u?(u.display_name||u.username):'',nickname:r.nickname,account:r.account,server:r.server,status:r.status,created_at:Number(r.created_at),last_seen:st?.received??null,trade_mode:st?.trade_mode??null,currency:st?.currency??null,leverage:st?.leverage??null};})});
+   }
+   if(req.url==='/v1/admin/arena/decide'&&req.method==='POST'){
+    if(!isAdmin)return send(403,{error:'Acesso administrativo necessário.'});
+    const b=await readJson(req,1000);
+    if(typeof b.user_id!=='string'||!['approved','blocked','pending'].includes(b.status))return send(400,{error:'Pedido inválido.'});
+    if(!await db.arena.setStatus(b.user_id,b.status,now()))return send(404,{error:'Cadastro não encontrado.'});
+    return send(200,{ok:true});
+   }
    if(await integ.route(req,send))return;
    if(await auth.route(req,send,isAdmin,token))return;
-   let monitorId=null,operator=null,radarFeed=false;
+   let monitorId=null,operator=null,radarFeed=false,arenaUser='';
+   if(arenaIngest&&allowed(token,ingestToken))return send(403,{error:'Chave não autorizada para o campeonato.'});
    if(ingestion&&!allowed(token,ingestToken)){
     const found=/^[A-Za-z0-9_-]{43}$/.test(token)?await db.auth.monitorByHash(createHash('sha256').update(token).digest('hex')):null;
-    if(!found)return send(401,{error:'Acesso não autorizado'});monitorId=found.id;radarFeed=isRadarName(found.name);operator={id:found.id,name:radarFeed?RADAR_LABEL:MASTER_LABEL};
+    if(!found)return send(401,{error:'Acesso não autorizado'});
+    if(isArenaName(found.name)!==arenaIngest)return send(403,{error:'Esta chave não vale para este envio.'});
+    if(arenaIngest)arenaUser=found.name.slice(ARENA_PREFIX.length);
+    monitorId=found.id;radarFeed=isRadarName(found.name);operator={id:found.id,name:radarFeed?RADAR_LABEL:MASTER_LABEL};
    }else if(!ingestion&&!user)return send(401,{error:'Acesso não autorizado'});
    const signalsPlan=isAdmin||roomOnly||['signals','signals_copy'].includes(user?.plan_code);
    if((req.url==='/v1/state'||req.url==='/v1/radar/state'||req.url.startsWith('/v1/push'))&&user&&!signalsPlan)return send(403,{error:'Seu plano não inclui o painel de sinais.'});
+   // ===== Campeonato do mês (contas demo dos alunos) =====
+   if(arenaIngest){
+    const reg=await db.arena.byUser(arenaUser);
+    if(!reg||reg.status!=='approved')return send(403,{error:'Cadastro do campeonato não aprovado.'});
+    const b=await readJson(req,2_000_000),fin=x=>typeof x==='number'&&Number.isFinite(x),idOk=x=>typeof x==='string'&&/^\d{1,20}$/.test(x);
+    if(!b||typeof b.account!=='string'||!fin(b.balance)||!fin(b.equity)||!fin(b.observed_at)||Math.abs(now()/1000-b.observed_at)>300||!Array.isArray(b.positions)||!Array.isArray(b.deals)||b.positions.length>200||b.deals.length>500)return send(400,{error:'Dados inválidos.'});
+    if(b.account!==reg.account)return send(409,{error:'Esta conta ('+String(b.account).slice(0,12)+') é diferente da cadastrada ('+reg.account+').'});
+    const mode=Number(b.trade_mode),cur=typeof b.currency==='string'&&/^[A-Z]{3}$/.test(b.currency)?b.currency:'';
+    const header={account:reg.account,server:typeof b.server==='string'?b.server.slice(0,60):'',currency:cur,leverage:Number(b.leverage)||0,trade_mode:Number.isInteger(mode)?mode:-1,balance:b.balance,equity:b.equity,observed_at:b.observed_at,broker_time:fin(b.broker_time)?b.broker_time:b.observed_at,ea:typeof b.ea==='string'?b.ea.slice(0,12):''};
+    await db.auth.monitorSeen(monitorId,now());
+    if(header.trade_mode!==ARENA.mode){await db.arena.saveState(arenaUser,{...header,positions:[]},now());return send(403,{error:'Conta real não é permitida no campeonato. Use somente conta DEMO.'});}
+    for(const p of b.positions)if(!idOk(p.id)||!['BUY','SELL'].includes(p.side)||typeof p.symbol!=='string'||!['volume','price','sl','tp','profit'].every(k=>fin(p[k])))return send(400,{error:'Posição inválida.'});
+    for(const d of b.deals)if(!idOk(d.id)||!idOk(d.position_id)||typeof d.type!=='string'||d.type.length>12||typeof d.symbol!=='string'||d.symbol.length>40||![0,1,2,3].includes(d.entry)||!['time','volume','price','profit','commission','swap','fee'].every(k=>fin(d[k])))return send(400,{error:'Execução inválida.'});
+    await db.arena.saveDeals(arenaUser,b.deals.map(d=>({id:d.id,position_id:d.position_id,symbol:d.symbol,type:d.type,entry:d.entry,time:d.time,volume:d.volume,price:d.price,profit:d.profit,commission:d.commission,swap:d.swap,fee:d.fee})));
+    await db.arena.markStops(arenaUser,b.positions);
+    await db.arena.saveState(arenaUser,{...header,positions:b.positions.map(p=>({id:p.id,symbol:p.symbol.slice(0,40),side:p.side,volume:p.volume,price:p.price,sl:p.sl,tp:p.tp,profit:p.profit}))},now());
+    return send(200,{ok:true});
+   }
+   const arenaSlug=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30);
+   const arenaBoard=async(viewer,admin)=>{
+    const t=Math.floor(now()/1000),P=periodStarts(t);
+    const regs=await db.arena.list(),states=new Map((await db.arena.states()).map(x=>[x.user_id,x]));
+    const dealsBy=new Map();for(const d of await db.arena.dealsSince(P.month-86400)){if(!dealsBy.has(d.user_id))dealsBy.set(d.user_id,[]);dealsBy.get(d.user_id).push(d);}
+    const stopsBy=new Map();for(const f of await db.arena.stopFlags())if(Number(f.sl_set)===1){if(!stopsBy.has(f.user_id))stopsBy.set(f.user_id,new Set());stopsBy.get(f.user_id).add(f.pos_id);}
+    const firstBal=new Map((await db.arena.earliestBalance()).map(r=>[r.user_id,Number(r.t)]));
+    const live=regs.filter(r=>r.status==='approved'&&states.get(r.user_id));
+    const rows=live.map(r=>{
+     const m=computeStudent({state:states.get(r.user_id),deals:dealsBy.get(r.user_id)||[],stops:stopsBy.get(r.user_id),firstBalanceTime:firstBal.get(r.user_id),now:t});
+     return {user_id:r.user_id,id:createHash('sha256').update(r.user_id).digest('hex').slice(0,10),name:r.nickname,account:r.account,...m,eligible:eligible(m),issue:issueText(m)};
+    });
+    const ranked=rows.filter(x=>x.eligible).sort((a,b)=>b.pct-a.pct||b.score-a.score);
+    ranked.forEach((x,i)=>{x.pos=i+1;});
+    const valid=rows.filter(x=>!x.issue);
+    const best=[...valid].sort((a,b)=>b.today-a.today)[0];
+    const summary={participants:valid.length,operating:valid.filter(x=>x.open>0).length,day_result:Math.round(valid.reduce((s,x)=>s+x.today,0)*100)/100,best_day:best?{name:best.name,today:best.today,base:best.base}:null};
+    const shape=x=>{const o={id:x.id,name:x.name,month:x.month,today:x.today,base:x.base,capital:x.capital,pct:x.pct,ops:x.ops,days:x.days,pillars:x.pillars,score:x.score,leverage:x.leverage,pos:x.pos??null,me:x.user_id===viewer.id};if(admin||o.me){o.issue=x.issue;}if(admin){o.account=x.account;o.open=x.open;}return o;};
+    const students=admin?[...ranked,...rows.filter(x=>!x.eligible)].map(shape):(()=>{const top=ranked.slice(0,10),mine=rows.find(x=>x.user_id===viewer.id);return (mine&&!top.includes(mine)?[...top,mine]:top).map(shape);})();
+    return {updated_at:now(),month:P.label,closes_at:P.next*1000,role:admin?'admin':'student',waiting:admin?regs.filter(r=>r.status==='pending').length:0,summary,students,config:{balance:ARENA.balance,leverage:ARENA.leverage}};
+   };
+   if(req.url==='/v1/arena/ranking'&&req.method==='GET'){
+    if(!user)return send(401,{error:'Acesso não autorizado'});
+    return send(200,await arenaBoard(user,isAdmin));
+   }
+   if(req.url==='/v1/arena/me'&&req.method==='GET'){
+    if(!user)return send(401,{error:'Acesso não autorizado'});
+    const reg=user.id?await db.arena.byUser(user.id):null,st=reg?await db.arena.state(user.id):null;
+    return send(200,{registration:reg?{nickname:reg.nickname,account:reg.account,server:reg.server,status:reg.status,last_seen:st?.received??null,connected:!!st&&now()-st.received<120_000,leverage:st?.leverage??null,currency:st?.currency??null,trade_mode:st?.trade_mode??null}:null,config:{balance:ARENA.balance,leverage:ARENA.leverage,min_ops:ARENA.minOps,min_days:ARENA.minDays}});
+   }
+   if(req.url==='/v1/arena/register'&&req.method==='POST'){
+    if(!user?.id)return send(400,{error:'Entre com a conta de aluno para se cadastrar no campeonato.'});
+    const b=await readJson(req,2000),nick=typeof b.nickname==='string'?b.nickname.replace(/\s+/g,' ').trim():'',account=typeof b.account==='string'?b.account.trim():'',server=typeof b.server==='string'?b.server.trim().slice(0,60):'';
+    if(!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{2,19}$/u.test(nick))return send(400,{error:'Escolha um apelido de 3 a 20 letras ou números.'});
+    if(!/^[0-9]{3,12}$/.test(account))return send(400,{error:'Informe só os números da sua conta DEMO do MT5.'});
+    if(b.consent!==true)return send(400,{error:'Marque a autorização para aparecer no ranking com o apelido.'});
+    const mine=await db.arena.byUser(user.id);
+    if(mine&&mine.status!=='pending')return send(409,{error:'Seu cadastro já foi analisado. Fale com o professor para alterar.'});
+    const other=await db.arena.byAccount(account);if(other&&other.user_id!==user.id)return send(409,{error:'Esta conta já está cadastrada por outro aluno.'});
+    if(await db.arena.nickTaken(nick,user.id))return send(409,{error:'Este apelido já está em uso. Escolha outro.'});
+    if(mine)await db.arena.update({user_id:user.id,nickname:nick,account,server});else await db.arena.register({user_id:user.id,nickname:nick,account,server,now:now()});
+    return send(201,{ok:true});
+   }
+   if(req.url==='/v1/arena/package'&&req.method==='POST'){
+    if(!user?.id)return send(400,{error:'Entre com a conta de aluno.'});
+    const reg=await db.arena.byUser(user.id);
+    if(!reg)return send(404,{error:'Faça primeiro o cadastro no campeonato.'});
+    if(reg.status!=='approved')return send(403,{error:'O pacote é liberado depois que o professor aprovar o cadastro.'});
+    try{await access(arenaExecutable);}catch{return send(503,{error:'O monitor do campeonato ainda não está disponível no servidor.'});}
+    const name=ARENA_PREFIX+user.id,key=randomBytes(32).toString('base64url');
+    const created=await db.auth.monitorCreate({id:randomUUID(),name,hash:createHash('sha256').update(key).digest('hex'),now:now()});
+    for(const old of await db.auth.monitorList())if(old.name===name&&!old.revoked_at&&old.id!==created.id)await db.auth.monitorRevoke(old.id,now());
+    return sendZip('tokai-campeonato-'+(arenaSlug(reg.nickname)||'aluno')+'.zip',await arenaZip({key,account:reg.account,nickname:reg.nickname,origin,executable:arenaExecutable}));
+   }
    if(await (await pushReady).route(req,send,user))return;
    if(req.url==='/v1/me'&&req.method==='GET')return send(200,{user});
    if(req.url==='/v1/room/panel'&&req.method==='GET'){

@@ -40,6 +40,154 @@
 @media(max-width:650px){.px-fs{left:6px;bottom:76px;max-width:calc(100% - 100px);padding:6px}.pxf-t{width:40px;font-size:9px}.pxf-grid{grid-template-columns:repeat(4,1fr)}.px-fs .px-lv{padding:6px 0;font-size:12px}.px-fs .px-act{font-size:10px}}
 .feed-tabs{margin:0 0 14px}.feed-tabs button{font-size:16px;padding:12px 16px}.radar-banner{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between;border:1px solid #2f4a66;background:#0a1624;border-radius:12px;padding:14px 16px;margin:0 0 14px}.radar-banner.on{border-color:#3db4ff}.radar-logo{width:64px;height:64px;border-radius:14px;flex:none}.radar-who{flex:1 1 180px;min-width:0}.radar-art{display:block;max-width:100%;height:auto;margin:0 auto 12px;border-radius:14px}.radar-banner b{font-size:19px;color:#fff}.radar-banner span{font-size:16px;color:#cfe3f7;font-weight:700}.radar-banner small{font-size:14px;color:#cfe3f7;flex:1 1 260px}.radar-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.radar-chip{display:inline-flex;gap:4px;align-items:center}.radar-x{border:1px solid #3a4f66;background:transparent;color:#ffbdc6;border-radius:8px;width:30px;height:34px;cursor:pointer;font-size:18px}
 .market-split.solo{grid-template-columns:minmax(0,1fr)!important}
-</style></head><body><div id="root"><p style="padding:30px">Carregando TOKAI INVEST… Se esta mensagem persistir, atualize a página.</p></div><noscript>Ative o JavaScript para acessar o aplicativo.</noscript><script src="config.js"></script><script src="notifications.js?v=4"></script><script src="live.js?v=traderoom-20261223e"></script><script src="i18n.js?v=tr2"></script></body></html>
+
+/* ===== Tema Campeonato 3D (fundo, cores, bisel metálico, ícones 3D) ===== */
+:root{--bg:#05091a;--p:#0a1427;--p2:#101e35;--line:#253a58;--gold:#65c8ff;--gold-real:#ffd272;--green:#52e3ba;--red:#ff8295;--muted:#b9c9de;--text:#f1f6ff;--cobalt:#237dff}
+html{background:#05091a}
+body{background:radial-gradient(ellipse at 81% 0,#174084 0,transparent 52%) fixed,radial-gradient(ellipse at 100% 100%,#7c541933 0,transparent 46%) fixed,linear-gradient(115deg,#060b1d 10%,#0a1732 69%,#060b1d) fixed;color:var(--text)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#70b7ff1c 1px,transparent 1px),linear-gradient(90deg,#70b7ff1c 1px,transparent 1px);background-size:40px 40px;-webkit-mask-image:linear-gradient(90deg,transparent 8%,#000 90%);mask-image:linear-gradient(90deg,transparent 8%,#000 90%)}
+.icon-3d{width:25px;height:25px;flex:none;vertical-align:middle;filter:drop-shadow(1px 2px 1px #020713a8)}
+.side{background:#070d1ef2;border-right:1px solid var(--line);box-shadow:inset -1px 0 #9fcaff14}
+.top{background:#070d1ef5;border-bottom:1px solid var(--line)}
+.top-brand,.brand-logo{border:1px solid #526e9a;background:linear-gradient(143deg,#b1d8ff 0%,#468bf4 16%,#0a1c3e 43%,#1c315a 70%,#294a7f 100%);padding:3px;box-shadow:inset 0 1px #d7edffb0,inset 0 -3px #050916,0 5px 0 -1px #0b1731,0 15px 22px #000a,0 0 22px #1f6cff3b}
+.brand-logo{border-radius:18px;max-width:76px}.top-brand{border-radius:12px;padding:2px;object-fit:contain}
+.brand-caption,.brand small{color:var(--muted)}
+.nav button{display:flex;align-items:center;gap:11px;font-size:15px;font-weight:700;color:var(--muted);padding:7px 10px;border-radius:10px;min-height:48px}
+.nav button .icon-3d{width:34px;height:34px;padding:3px;overflow:visible;border:1px solid #41608c;border-radius:9px;background:linear-gradient(150deg,#264772,#101d37 65%);box-shadow:inset 0 1px #92caff55,inset 0 -2px #0006,0 4px 7px #02061190}
+.nav button[data-page=campeonato] .icon-3d{border-color:#856332;background:linear-gradient(150deg,#634a2a,#251d1b 67%);box-shadow:inset 0 1px #ffe7a95c,inset 0 -2px #0005,0 4px 7px #02061190}
+.nav button.active,.nav button:hover{background:#183b61;border-color:#3d6c99;color:#e8f5ff}
+.navlabel,.eyebrow{color:var(--gold)}
+.side-note{background:linear-gradient(150deg,#112242,#0a1427 66%);border-color:#2d4a72;color:var(--muted)}
+.card{background:linear-gradient(150deg,#112242,#0a1427 66%);border:1px solid var(--line);box-shadow:inset 0 1px #9fcaff20,inset 0 -3px #0005,0 7px 16px #0004}
+.card h3{color:var(--muted);font-weight:700}
+.card:has(>h3.k-label){border-top-color:#427bd4;min-height:126px}
+.card h3.k-label{display:flex;align-items:center;gap:9px;min-height:40px;font-size:13px}
+.k-label .icon-3d{width:36px;height:36px;padding:3px;overflow:visible;border:1px solid #41608c;border-radius:9px;background:linear-gradient(150deg,#264772,#101d37 65%);box-shadow:inset 0 1px #92caff55,inset 0 -2px #0006,0 4px 7px #02061190}
+.k-gold .icon-3d{border-color:#856332;background:linear-gradient(150deg,#634a2a,#251d1b 67%);box-shadow:inset 0 1px #ffe7a95c,inset 0 -2px #0005,0 4px 7px #02061190}
+.pagehead h1{letter-spacing:-.045em}
+.sub,.muted{color:var(--muted)}
+.alert{background:linear-gradient(150deg,#112242,#0a1427 66%);border-color:#2d4a72;color:#cfe0f3}
+.badge{background:#102942;border-color:#41668f;color:#e8f5ff}
+.bottomnav{background:#070d1ef7;border-top:1px solid var(--line)}
+.bottomnav button{color:var(--muted)}
+.bottomnav button.active{background:#183b61;color:#e8f5ff}
+.bottomnav .icon-3d{width:30px;height:30px}
+.bottomnav span{display:grid;place-items:center;height:30px}
+.camp-frame{display:block;width:100%;height:calc(100vh - 150px);min-height:700px;border:1px solid var(--line);border-radius:12px;background:#05091a;margin-top:14px}
+.camp-hero{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:14px}
+.emblem-plaque{width:min(100%,150px);aspect-ratio:1;padding:5px;border:1px solid #526e9a;border-radius:17px;background:linear-gradient(143deg,#b1d8ff 0%,#468bf4 16%,#0a1c3e 43%,#1c315a 70%,#294a7f 100%);box-shadow:inset 0 1px #d7edffb0,inset 0 -3px #050916,0 7px 0 -2px #0b1731,0 18px 26px #000a,0 0 26px #1f6cff3b}
+.emblem-plaque img{display:block;width:100%;height:100%;border-radius:11px;object-fit:cover}
+@media(max-width:650px){.k-label .icon-3d{width:31px;height:31px}.card:has(>h3.k-label){min-height:110px}}
+</style></head><body><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" id="sprite3d" style="position:absolute;width:0;height:0;overflow:hidden">
+<defs>
+  <linearGradient id="metal-blue" x1="0" y1="0" x2=".85" y2="1" gradientUnits="objectBoundingBox">
+    <stop stop-color="#c3f2ff"/><stop offset=".31" stop-color="#4cabff"/><stop offset=".52" stop-color="#1976ed"/><stop offset="1" stop-color="#103da3"/>
+  </linearGradient>
+  <linearGradient id="metal-silver" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+    <stop stop-color="#fff"/><stop offset=".35" stop-color="#d8e7f8"/><stop offset=".52" stop-color="#a1afc8"/><stop offset="1" stop-color="#6f83a7"/>
+  </linearGradient>
+  <linearGradient id="metal-gold" x1="0" y1="0" x2=".9" y2="1" gradientUnits="objectBoundingBox">
+    <stop stop-color="#fff4b7"/><stop offset=".35" stop-color="#ffd66c"/><stop offset=".58" stop-color="#df9f31"/><stop offset="1" stop-color="#996019"/>
+  </linearGradient>
+  <linearGradient id="metal-bronze" x1="0" y1="0" x2=".9" y2="1" gradientUnits="objectBoundingBox">
+    <stop stop-color="#ffe1c1"/><stop offset=".38" stop-color="#eaa56e"/><stop offset="1" stop-color="#a0522c"/>
+  </linearGradient>
+</defs>
+<symbol id="gold" viewBox="0 0 32 32" stroke="none">
+  <path fill="#613914" d="M4 18h23l2 2v5l-3 2H5l-3-2v-4z"/>
+  <path fill="url(#metal-gold)" d="m8 10 15-1 5 12-22 1-4-2 6-10Z"/>
+  <path fill="#ffeca6" d="m8 10 15-1 1 3-14 1-4 8-4-1Z"/>
+  <path fill="#ae711b" d="m6 22 22-1-2 3-19 1Z"/>
+  <path fill="#fff1b2" d="m12 15 9-.5.7 2-10.7.7Z"/>
+</symbol>
+<symbol id="chart" viewBox="0 0 32 32" stroke="none">
+  <path fill="#0c1e59" d="M4 5h4l2 3v15l18-2 2 3v4l-25 1-2-2V7Z"/>
+  <path fill="url(#metal-silver)" d="M4 5h4v18l20-2v4L4 27Z"/>
+  <path fill="#143f9d" d="m10 19 6-8 4 2 6-7h4v4l-9 11-4-3-6 6Z"/>
+  <path fill="url(#metal-blue)" d="m9 17 7-8 4 3 6-7h4l-9 13-4-3-6 7Z"/>
+  <path fill="#c5f3ff" d="m9 17 7-8 4 3 6-7h4l-1 1h-3l-6 8-4-3-6 8Z"/>
+</symbol>
+<symbol id="users" viewBox="0 0 32 32" stroke="none">
+  <circle fill="#1e4396" cx="23" cy="11" r="5"/><path fill="#153a8a" d="M18 18a7 7 0 0 1 12 5v4l-11 1Z"/>
+  <circle fill="url(#metal-blue)" cx="22" cy="9.5" r="4.6"/><path fill="url(#metal-blue)" d="M17 18a7 7 0 0 1 12 4v3l-11 1Z"/>
+  <path fill="#445d91" d="M3 25c0-5 4-9 9-9 6 0 10 4 10 9v4L5 30l-2-2Z"/>
+  <path fill="url(#metal-blue)" d="M3 24c0-5 4-9 9-9s9 4 9 9v3L3 28Z"/>
+  <circle fill="#455f89" cx="12.8" cy="10" r="6"/>
+  <circle fill="url(#metal-silver)" cx="11.5" cy="8.6" r="5.7"/>
+  <path fill="#caefff" d="M4 22c.5-3.3 4.2-6.8 8.2-6v1.3c-3.3-.4-6.1 2-7.2 5Z"/>
+</symbol>
+<symbol id="pulse" viewBox="0 0 32 32" stroke="none">
+  <path fill="#132d6e" d="M3 15h6l4-9h4l4 14 2-4h7v5l-5 1-4 8h-4l-4-13-2 4H3Z"/>
+  <path fill="url(#metal-blue)" d="M2 14h7l4-9h3l4 14 3-5h7v4h-5l-5 10h-3l-4-13-2 3H2Z"/>
+  <path fill="#c0f0ff" d="M2 14h7l4-9h3l4 14-1.3 1.6L15 6.6h-1.3L10 15.5H2ZM23 14h7v1.5h-6.2Z"/>
+</symbol>
+<symbol id="crown" viewBox="0 0 32 32" stroke="none">
+  <path fill="#764719" d="m3 9 8 6 5-10 6 9 6-6 2 3-4 16-18 2-3-3Z"/>
+  <path fill="url(#metal-gold)" d="m3 9 8 6 5-10 6 9 6-6-4 16-17 2Z"/>
+  <path fill="#fff0a3" d="m3 9 8 6 5-10 6 9 6-6-.8 3.3-5.4 5.8L16 8l-4.3 9-7.8-5Z"/>
+  <path fill="#bf791f" d="m7 23 18-2-1 3-17 2Z"/>
+  <path fill="#fff1a6" d="m15.8 14 2.6 3.5-2 3.5-3-3.6Z"/>
+</symbol>
+<symbol id="medal-silver" viewBox="0 0 32 32" stroke="none">
+  <path fill="url(#metal-blue)" d="m6 3 5-.3 6 10-4 1.5Zm15-.4 5 .2-6 11-5-1Z"/>
+  <circle cx="17" cy="20" r="9" fill="#485f82"/>
+  <circle cx="15.5" cy="18.8" r="9" fill="url(#metal-silver)"/>
+  <circle cx="15.5" cy="18.8" r="6.6" fill="none" stroke="#f1f7ff" stroke-width="1.1"/>
+  <path fill="#476183" d="m15.5 14 1.4 3.1 3.4.4-2.5 2.3.6 3.4-3-1.8-3 1.6.6-3.2-2.4-2.4 3.4-.4Z"/>
+</symbol>
+<symbol id="medal-bronze" viewBox="0 0 32 32" stroke="none">
+  <path fill="url(#metal-silver)" d="m6 3 5-.3 6 10-4 1.5Zm15-.4 5 .2-6 11-5-1Z"/>
+  <circle cx="17" cy="20" r="9" fill="#773c27"/>
+  <circle cx="15.5" cy="18.8" r="9" fill="url(#metal-bronze)"/>
+  <circle cx="15.5" cy="18.8" r="6.6" fill="none" stroke="#ffd7b1" stroke-width="1.1"/>
+  <path fill="#793e29" d="m15.5 14 1.4 3.1 3.4.4-2.5 2.3.6 3.4-3-1.8-3 1.6.6-3.2-2.4-2.4 3.4-.4Z"/>
+</symbol>
+
+<symbol id="t3-home" viewBox="0 0 32 32" stroke="none">
+  <path fill="#0c1e59" d="M5 15 17 5l12 10v13H5Z"/>
+  <path fill="url(#metal-blue)" d="M2 14 15 3l13 11-3 1v12H5V15Z"/>
+  <path fill="#c5f3ff" d="M2 14 15 3l13 11-1.6.6L15 5.6 3.8 15Z"/>
+  <path fill="url(#metal-silver)" d="M12 27v-9h6v9Z"/>
+  <path fill="#ffd66c" d="M12 27v-9h1.4v9Z"/>
+</symbol>
+<symbol id="t3-candles" viewBox="0 0 32 32" stroke="none">
+  <path fill="#0c1e59" d="M5 28h24v2H5Z"/>
+  <path fill="#143f9d" d="M8 12h6v12H8Z"/><path fill="url(#metal-blue)" d="M6 11h6v12H6Z"/><path fill="url(#metal-blue)" d="M8.4 7h1.2v4H8.4Zm0 16h1.2v3H8.4Z"/>
+  <path fill="#996019" d="M16 8h6v15h-6Z"/><path fill="url(#metal-gold)" d="M14 6h6v15h-6Z"/><path fill="url(#metal-gold)" d="M16.4 3h1.2v3h-1.2Zm0 18h1.2v4h-1.2Z"/><path fill="#fff4b7" d="M14 6h1.5v15H14Z"/>
+  <path fill="#6f83a7" d="M24 14h5v10h-5Z"/><path fill="url(#metal-silver)" d="M22 12h5v10h-5Z"/><path fill="url(#metal-silver)" d="M24.2 9h1.1v3h-1.1Zm0 13h1.1v3h-1.1Z"/>
+</symbol>
+<symbol id="t3-list" viewBox="0 0 32 32" stroke="none">
+  <path fill="#0c1e59" d="M8 5h19l2 2v22H7V6Z"/>
+  <path fill="url(#metal-silver)" d="M5 3h19l2 2v22H5Z"/>
+  <path fill="#fff" d="M5 3h19l2 2H5Z"/>
+  <path fill="url(#metal-blue)" d="M9 9h12v3H9Zm0 6h12v3H9Zm0 6h8v3H9Z"/>
+  <path fill="#143f9d" d="M9 11h12v1H9Zm0 6h12v1H9Zm0 6h8v1H9Z"/>
+  <path fill="url(#metal-gold)" d="M12 1h6l1 3h-8Z"/>
+</symbol>
+<symbol id="t3-clock" viewBox="0 0 32 32" stroke="none">
+  <circle fill="#0c1e59" cx="17" cy="18" r="13"/>
+  <circle fill="url(#metal-silver)" cx="15.5" cy="16.5" r="13"/>
+  <circle fill="#133a86" cx="15.5" cy="16.5" r="10"/>
+  <circle fill="url(#metal-blue)" cx="15.5" cy="16.5" r="9.2"/>
+  <path fill="#fff4b7" d="M14.5 8.5h2.2v8.2l5 3-1.1 1.9-6.1-3.6Z"/>
+  <path fill="#996019" d="M16.7 8.5v8.2l5 3 .5-.9-3.9-2.4V8.5Z"/>
+</symbol>
+<symbol id="t3-link" viewBox="0 0 32 32" stroke="none">
+  <path fill="#0c1e59" d="M4 12h17v-5l9 8-9 8v-5H4Z"/>
+  <path fill="url(#metal-blue)" d="M3 10h17V5l9 8-9 8v-5H3Z"/>
+  <path fill="#c5f3ff" d="M3 10h17V5l1.6 1.4-.6.6V11H3Z"/>
+  <path fill="#445d91" d="M28 21H11v5l-9-8 9-8v5h17Z"/>
+  <path fill="url(#metal-silver)" d="M27 19H11v5l-9-8 9-8v5h16Z"/>
+</symbol>
+<symbol id="t3-copy" viewBox="0 0 32 32" stroke="none">
+  <path fill="#445d91" d="M11 3h16l2 2v17H11Z"/>
+  <path fill="url(#metal-silver)" d="M9 2h15v17H9Z"/>
+  <path fill="#143f9d" d="M14 12h16v17H14Z"/>
+  <path fill="url(#metal-blue)" d="M12 10h16v17H12Z"/>
+  <path fill="#c5f3ff" d="M12 10h16v2H14v15h-2Z"/>
+  <path fill="url(#metal-gold)" d="M17 16h8v2h-8Zm0 4h8v2h-8Z"/>
+</symbol>
+<symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+</svg><div id="root"><p style="padding:30px">Carregando TOKAI INVEST… Se esta mensagem persistir, atualize a página.</p></div><noscript>Ative o JavaScript para acessar o aplicativo.</noscript><script src="config.js"></script><script src="notifications.js?v=4"></script><script src="live.js?v=traderoom-20261223f"></script><script src="i18n.js?v=tr2"></script></body></html>
 
 
