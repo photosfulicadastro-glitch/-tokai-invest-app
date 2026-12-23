@@ -54,11 +54,11 @@ test('professor da vez fica gravado nas execuções novas e só o admin troca',a
   await rq('/v1/snapshot',radar,snap(2101,[deal('900',t-60),deal('901',t-5)],t+1));
   const r=(await rq('/v1/radar/state',aluno)).d;
   assert.equal(r.professor,'Prof. Ana');
-  assert.equal(r.deals.find(d=>d.id==='901').professor,'Prof. Ana');
-  assert.equal(r.deals.find(d=>d.id==='900').professor,null);
+  assert.equal(r.deals.find(d=>d.id==='901').professor,undefined); // execuções não expõem o nome do operador
+  assert.equal(r.deals.find(d=>d.id==='900').professor,undefined);
   await rq('/v1/admin/radar/operator',admin,{name:''});
   assert.equal((await rq('/v1/radar/state',aluno)).d.professor,null);
-  assert.equal((await rq('/v1/radar/state',aluno)).d.deals.find(d=>d.id==='901').professor,'Prof. Ana');
+  assert.equal((await rq('/v1/radar/state',aluno)).d.deals.find(d=>d.id==='901').professor,undefined);
   // Lista de professores: só o admin vê; o último escolhido vai para o começo; dá para remover.
   await rq('/v1/admin/radar/operator',admin,{name:'Prof. Bia'});await rq('/v1/admin/radar/operator',admin,{name:'prof. ana'});
   assert.deepEqual((await rq('/v1/radar/state',admin)).d.team,['prof. ana','Prof. Bia']);
