@@ -38,6 +38,7 @@
 }
 body.is-live .demo{display:none}body.is-live .view{display:none}body.is-live.admin .view{display:flex}.live-note{color:var(--muted);font-size:14px;margin-top:10px}
 .purpose{margin:0 0 14px;padding:11px 14px;border:1px solid #856332;border-left:5px solid var(--gold);border-radius:10px;background:linear-gradient(150deg,#2a2112,#0a1427 70%);color:var(--text);font-size:16px;line-height:1.5;max-width:640px}.purpose b:first-child{color:var(--gold-soft)}
+.how{margin-top:20px}.how-lead{font-size:16px;line-height:1.55;margin-bottom:12px}.how-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.how-card{border:1px solid var(--line);border-radius:10px;padding:13px 15px;background:linear-gradient(150deg,#112242,#0a1427 66%)}.how-card h3{display:flex;justify-content:space-between;gap:8px;font-size:1.1rem;margin-bottom:6px}.how-card h3 span{color:var(--gold-soft)}.how-card p{font-size:16px;line-height:1.5;color:var(--text)}.how-tip{margin-top:12px;font-size:16px;color:var(--gold-soft)}@media(max-width:800px){.how-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -109,7 +110,7 @@ body.is-live .demo{display:none}body.is-live .view{display:none}body.is-live.adm
 </svg>
 <header class="bar"><div class="wrap bar-inner">
 <a class="brand" href="#top"><span class="mark" id="brand-mark"></span><span>TRADE ROOM<small>Comunidade Tokai</small></span></a>
-<nav class="nav" aria-label="Seções"><a href="#ranking">Classificação</a><a href="#hall">Hall da Fama</a><a href="#regras">Regras</a></nav>
+<nav class="nav" aria-label="Seções"><a href="#ranking">Classificação</a><a href="#hall">Hall da Fama</a><a href="#nota">A nota</a><a href="#regras">Regras</a></nav>
 <div class="view" aria-label="Perfil de demonstração"><button type="button" id="student" aria-pressed="true">Visão do aluno</button><button type="button" id="teacher" aria-pressed="false">Visão do professor</button></div>
 </div></header>
 <section class="hero" id="top"><div class="wrap hero-inner">
@@ -135,6 +136,14 @@ body.is-live .demo{display:none}body.is-live .view{display:none}body.is-live.adm
 </div>
 <div class="table-head" id="labels" aria-hidden="true"></div><div class="rows" id="rows"></div>
 </div></section>
+<section class="bottom how" id="nota" aria-labelledby="how-title"><h2 id="how-title">Como a nota funciona</h2>
+<p class="how-lead">A nota (0 a 100) mostra a <b>qualidade</b> do seu trade. O ranking é só pelo retorno do mês; a nota ajuda você a ver o que melhorar.</p>
+<div class="how-grid">
+<div class="how-card"><h3>Resultado <span>40%</span></h3><p>Quanto a conta rendeu no mês, em %. A nota máxima é com <b>+10%</b> ou mais.</p></div>
+<div class="how-card"><h3>Consistência <span>30%</span></h3><p>Ganhar de forma <b>regular</b>: muitos dias no positivo, ganhos maiores que as perdas e lucro <b>espalhado</b> pelo mês, não de um dia só.</p></div>
+<div class="how-card"><h3>Disciplina <span>30%</span></h3><p>Operar com <b>método</b>: usar <b>Stop Loss</b> em todas as operações, manter o <b>lote parecido</b>, não aumentar o lote para recuperar prejuízo (martingale) e evitar quedas grandes na conta.</p></div>
+</div>
+<p class="how-tip"><b>Dica:</b> Stop Loss em toda operação e lote constante são o jeito mais rápido de subir a nota de Disciplina.</p></section>
 <div class="closing-grid">
 <section class="bottom" id="regras"><h2>Regras do campeonato</h2><dl>
 <dt>Ativo</dt><dd>Somente XAUUSD</dd><dt>Conta</dt><dd>Demo padrão · USD</dd><dt>Saldo inicial</dt><dd>US$ 10.000</dd><dt>Alavancagem</dt><dd><strong data-leverage></strong></dd><dt>Mínimo</dt><dd>10 operações e 8 dias operados</dd><dt>Nota</dt><dd>Resultado 40% · Consistência 30% · Disciplina 30%</dd><dt>Desclassificação</dt><dd>Depósito ou saque na conta demo</dd>
